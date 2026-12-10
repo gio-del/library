@@ -57,8 +57,9 @@ export function TopBar() {
       try {
         let data: unknown;
         try { data = JSON.parse(await file.text()); } catch { throw new Error('Il file non è un JSON valido'); }
-        const r = await api<{ added: number; skipped: number; invalid: number; wishlistAdded?: number }>('POST', '/api/books/import', data);
+        const r = await api<{ added: number; skipped: number; invalid: number; wishlistAdded?: number; covers?: number }>('POST', '/api/books/import', data);
         await load();
+        if (r.covers !== undefined) { toast(`Rimesse ${r.covers} ${r.covers === 1 ? 'copertina' : 'copertine'}, saltate ${r.skipped}`); return; }
         toast(`Aggiunti ${r.added} libri, saltati ${r.skipped}${r.wishlistAdded ? `, ${r.wishlistAdded} ${r.wishlistAdded === 1 ? 'desiderio' : 'desideri'}` : ''}${r.invalid ? `, non validi ${r.invalid}` : ''}`);
       } catch (e) { toast((e as Error).message, true); }
     });
@@ -105,6 +106,7 @@ export function TopBar() {
             <DropdownMenu.Item className={item} disabled={missing === 0} onSelect={() => setCompleteOpen(true)}><RefreshCw aria-hidden className="size-5 text-title" />Completa i dati mancanti<span className={missing > 0 ? 'ml-auto rounded-full bg-gold px-2 text-xs font-semibold text-title' : 'ml-auto text-xs text-muted'}>{missing > 0 ? missing : 'nessun libro incompleto'}</span></DropdownMenu.Item>
             <DropdownMenu.Item className={item} asChild><a href="/api/books/export?format=json" download><Download aria-hidden className="size-5 text-title" />Esporta (JSON)</a></DropdownMenu.Item>
             <DropdownMenu.Item className={item} asChild><a href="/api/books/export?format=csv" download><Download aria-hidden className="size-5 text-title" />Esporta (CSV)</a></DropdownMenu.Item>
+            <DropdownMenu.Item className={item} asChild><a href="/api/books/export?format=covers" download><Download aria-hidden className="size-5 text-title" />Esporta copertine</a></DropdownMenu.Item>
             <DropdownMenu.Item className={item} onSelect={() => fileInput.current?.click()}><Upload aria-hidden className="size-5 text-title" />Importa</DropdownMenu.Item>
             <DropdownMenu.Separator className="my-1.5 h-px bg-lilac/60" />
             <DropdownMenu.Item className={item} onSelect={() => void logout()}><LogOut aria-hidden className="size-5 text-title" />Esci</DropdownMenu.Item>

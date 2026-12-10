@@ -439,6 +439,21 @@ describe('app', () => {
     expect(calls.filter((c) => c === 'POST /api/books/import').length).toBe(1);
   });
 
+  it('Gestione: «Esporta copertine» è un allegato da 44px e l\'import del file dice l\'esito', async () => {
+    server({ 'POST /api/books/import': { covers: 2, skipped: 1 } });
+    open('/libreria');
+    await screen.findByText('Mansfield Park');
+    await userEvent.click(screen.getByRole('button', { name: 'Altro' }));
+    const link = await screen.findByRole('menuitem', { name: /Esporta copertine/ });
+    expect(link).toHaveAttribute('href', '/api/books/export?format=covers');
+    expect(link).toHaveAttribute('download');
+    expect(link.className).toContain('min-h-11');
+    await userEvent.click(screen.getByRole('menuitem', { name: /Importa/ }));
+    const file = new File([JSON.stringify({ covers: {} })], 'copertine.json', { type: 'application/json' });
+    await userEvent.upload(screen.getByLabelText('File da importare'), file);
+    expect(await screen.findByText('Rimesse 2 copertine, saltate 1')).toBeInTheDocument();
+  });
+
   it('Gestione: dopo l\'importazione dice quanti desideri sono stati aggiunti', async () => {
     server({ 'POST /api/books/import': { added: 0, skipped: 0, invalid: 0, wishlistAdded: 2 } });
     open('/libreria');
