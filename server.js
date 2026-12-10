@@ -14,7 +14,7 @@ const { lookup, fetchCover } = require('./lib/lookup');
 const { searchBooks } = require('./lib/search');
 const { classify, MAX_GENRES } = require('./lib/genres');
 const { createCoverReader } = require('./lib/coverread');
-const { cleanFields, cleanReading, cleanSeriesNo, toCsv, parseImport } = require('./lib/exporter');
+const { exportCovers, isJpeg, cleanFields, cleanReading, cleanSeriesNo, toCsv, parseImport } = require('./lib/exporter');
 
 const MAX_BODY = 4096;
 const MAX_COVER_UPLOAD = 2 * 1024 * 1024;
@@ -316,6 +316,11 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
     }
     if (req.method === 'GET' && p === '/api/books/export') {
       const format = url.searchParams.get('format');
+      if (format === 'covers') {
+        const day = new Date(now()).toISOString().slice(0, 10);
+        const out = await exportCovers(await store.list(), (b) => fsp.readFile(path.join(coversDir, `${b.isbn}.jpg`)), MAX_IMPORT - 64 * 1024);
+        return send(res, 200, JSON.stringify(out) + '\n', { 'content-disposition': `attachment; filename="copertine-${day}.json"`, 'content-type': 'application/json; charset=utf-8' });
+      }
       if (format !== 'json' && format !== 'csv') return send(res, 400, { error: 'Formato non valido' });
       const all = await store.list();
       const day = new Date(now()).toISOString().slice(0, 10);
@@ -324,7 +329,27 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
       return send(res, 200, toCsv(all), { ...disposition, 'content-type': 'text/csv; charset=utf-8' });
     }
     if (req.method === 'POST' && p === '/api/books/import') {
-      const r = parseImport((await readRaw(req, MAX_IMPORT)).toString('utf8'));
+      const text = (await readRaw(req, MAX_IMPORT)).toString('utf8');
+      let parsed = null;
+      try { parsed = JSON.parse(text); } catch { /* lo segnala parseImport */ }
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && parsed.covers && typeof parsed.covers === 'object' && !Array.isArray(parsed.covers) && !('books' in parsed)) {
+        let restored = 0;
+        let skipped = 0;
+        for (const [key, enc] of Object.entries(parsed.covers).slice(0, 5000)) {
+          const img = typeof enc === 'string' && keyRe('').test(key) ? Buffer.from(enc, 'base64') : null;
+          const book = img && img.length <= MAX_COVER_UPLOAD && isJpeg(img) ? await store.get(key) : null;
+          // il nome del file viene dall'ISBN del libro già in libreria, mai dal file
+          if (!book || book.cover) { skipped++; continue; }
+          const next = { ...book };
+          await saveCover(next, img);
+          if (!next.cover) { skipped++; continue; }
+          next.coverSource = 'user';
+          await store.replace(next);
+          restored++;
+        }
+        return send(res, 200, { covers: restored, skipped });
+      }
+      const r = parseImport(text);
       if (r.error) return send(res, 400, { error: r.error });
       let added = 0;
       for (const b of r.books) if (await store.add(b)) added++;
@@ -459,6 +484,7 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
       const book = { ...old };
       await saveCover(book, img);
       if (!book.cover) return send(res, 500, { error: 'Copertina non salvata' });
+      book.coverSource = 'user';
       return send(res, 200, { book: await store.replace(book) });
     }
     const m = /^\/api\/books\/([\d-]{10,17}|\d{9}X|m[0-9a-f]{12})$/.exec(p);

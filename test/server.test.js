@@ -762,3 +762,39 @@ test('PATCH: numero nella collana intero 1-999, null lo toglie, altri valori 400
   r = await patch({ seriesNo: null });
   assert.ok(!('seriesNo' in (await r.json()).book));
 });
+
+test('export e import delle copertine a mano: stessi byte su una cartella vuota, senza sovrascrivere', async (t) => {
+  const A = await start(t);
+  const ca = await A.login();
+  const raw = async (method, p, body, cookie) => fetch(A.base + p, { method, headers: { cookie, 'content-type': 'application/octet-stream' }, body });
+  const IMG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.from('byte della copertina')]);
+  const man = await (await A.call('POST', '/api/books', { manual: true, title: 'Fatto a mano', authors: ['Io'] }, ca)).json();
+  const mIsbn = (man.book || man).isbn;
+  assert.ok(/^m/.test(mIsbn));
+  assert.strictEqual((await raw('PUT', `/api/books/${mIsbn}/cover`, IMG, ca)).status, 200);
+  await A.call('POST', '/api/books', { isbn: '9780306406157' }, ca); // copertina scaricata: non esportata
+  await A.call('POST', '/api/books', { isbn: '9780804429573' }, ca);
+  assert.strictEqual((await raw('PUT', '/api/books/9780804429573/cover', IMG, ca)).status, 200); // caricata dall'utente
+  const exp = await A.call('GET', '/api/books/export?format=covers', undefined, ca);
+  assert.strictEqual(exp.status, 200);
+  const file = await exp.json();
+  assert.deepStrictEqual(Object.keys(file.covers).sort(), [mIsbn, '9780804429573'].sort());
+  assert.ok(Buffer.from(file.covers[mIsbn], 'base64').equals(IMG));
+  const backup = await (await A.call('GET', '/api/books/export?format=json', undefined, ca)).json();
+
+  const B = await start(t);
+  const cb = await B.login();
+  assert.strictEqual((await B.call('POST', '/api/books/import', backup, cb)).status, 200);
+  const evil = { covers: { ...file.covers, '../../x': file.covers[mIsbn], m000000000000: file.covers[mIsbn], '9780306406157': Buffer.from('non jpeg').toString('base64') } };
+  const r = await (await B.call('POST', '/api/books/import', evil, cb)).json();
+  assert.strictEqual(r.covers, 2);
+  assert.strictEqual(r.skipped, 3);
+  assert.ok(fs.readFileSync(path.join(B.dataDir, 'covers', `${mIsbn}.jpg`)).equals(IMG));
+  assert.ok(!fs.existsSync(path.join(B.dataDir, '..', 'x.jpg')));
+  // una copertina già presente non si sovrascrive
+  const other = { covers: { [mIsbn]: Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.from('altra')]).toString('base64') } };
+  assert.strictEqual((await (await B.call('POST', '/api/books/import', other, cb)).json()).covers, 0);
+  assert.ok(fs.readFileSync(path.join(B.dataDir, 'covers', `${mIsbn}.jpg`)).equals(IMG));
+  // e la copertina ripristinata è di nuovo esportabile
+  assert.deepStrictEqual(Object.keys((await (await B.call('GET', '/api/books/export?format=covers', undefined, cb)).json()).covers).sort(), [mIsbn, '9780804429573'].sort());
+});
