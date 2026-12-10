@@ -9,6 +9,7 @@ import type { Book, WishItem } from '../lib/types';
 import { useBooks } from '../state/books';
 import { useScanner } from '../hooks/useScanner';
 import { Button, Cover, Input, Msg } from '../components/ui';
+import { InventorySummary } from '../components/InventorySummary';
 
 interface Verdict { yes: boolean; wish?: boolean; book: Partial<Book>; text: string; other?: Book }
 
@@ -33,6 +34,11 @@ export function Scan() {
   const [added, setAdded] = useState<Book[]>([]);
   const [count, setCount] = useState(0);
   const handled = useRef(new Set<string>());
+  const [inventory, setInventory] = useState(false);
+  const inventoryRef = useRef(false);
+  inventoryRef.current = inventory;
+  const [seen, setSeen] = useState<string[]>([]);
+  const [addingInv, setAddingInv] = useState<string | null>(null);
   const say = (t: string, e = false) => { setMsg(t); setErr(e); };
 
   const show = (yes: boolean, book: Partial<Book>, wish = false) =>
@@ -102,6 +108,24 @@ export function Scan() {
     handled.current.delete(isbn);
   }
 
+  // Inventario: l'ISBN letto si segna come visto solo qui, senza scrivere sul server.
+  function markSeen(raw: string) {
+    const isbn = raw.replace(/[\s-]/g, '');
+    setSeen((l) => (l.includes(isbn) ? l : [...l, isbn]));
+    buzz(60);
+  }
+
+  async function addInventory(isbn: string) {
+    if (addingInv) return;
+    setAddingInv(isbn);
+    try {
+      const r = await api<{ book: Book; status: string }>('POST', '/api/books', { isbn });
+      upsert(r.book);
+      say('');
+    } catch (e) { say((e as Error).message, true); }
+    setAddingInv(null);
+  }
+
   async function undo(b: Book) {
     try {
       await api('DELETE', `/api/books/${encodeURIComponent(b.isbn)}`);
@@ -113,7 +137,7 @@ export function Scan() {
     } catch (e) { say((e as Error).message, true); }
   }
 
-  const scanner = useScanner((isbn) => { if (continuousRef.current) void quickAdd(isbn); else void checkIsbn(isbn); }, (m) => say(m, true));
+  const scanner = useScanner((isbn) => { if (inventoryRef.current) markSeen(isbn); else if (continuousRef.current) void quickAdd(isbn); else void checkIsbn(isbn); }, (m) => say(m, true));
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -161,9 +185,15 @@ export function Scan() {
       </div>
       <label className="flex min-h-11 items-center gap-3">
         <input type="checkbox" role="switch" checked={continuous} className="size-6 accent-title"
-          onChange={(e) => { setContinuous(e.target.checked); handled.current.clear(); setVerdict(null); setResults([]); say(''); }} />
+          onChange={(e) => { setContinuous(e.target.checked); if (e.target.checked) setInventory(false); handled.current.clear(); setVerdict(null); setResults([]); say(''); }} />
         Scansione continua
       </label>
+      <label className="flex min-h-11 items-center gap-3">
+        <input type="checkbox" role="switch" checked={inventory} className="size-6 accent-title"
+          onChange={(e) => { setInventory(e.target.checked); if (e.target.checked) { setContinuous(false); setSeen([]); } setVerdict(null); setResults([]); say(''); }} />
+        Inventario
+      </label>
+      {inventory && <InventorySummary books={books} seen={seen} adding={addingInv} onAdd={(i) => void addInventory(i)} />}
       {continuous && count > 0 && <p aria-live="polite" className="m-0 font-semibold">{count} aggiunti</p>}
       {continuous && added.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
@@ -177,7 +207,7 @@ export function Scan() {
       )}
       <Msg text={msg} error={err} />
 
-      {verdict && book && (
+      {!inventory && verdict && book && (
         <article aria-live="polite" className={cn('rounded-2xl p-4 text-white shadow', verdict.yes ? 'bg-ok' : 'bg-ko')}>
           <h2 className="m-0 flex items-center gap-2 text-2xl font-bold"><Icon aria-hidden className="size-7 shrink-0" />{verdict.text}</h2>
           {(book.title || (book.authors || []).length > 0 || ((verdict.yes || verdict.wish) && book.cover)) && (
