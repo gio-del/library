@@ -128,3 +128,43 @@ describe('Scansione continua', () => {
     expect(screen.queryByText('1 aggiunti')).not.toBeInTheDocument();
   });
 });
+
+describe('Inventario', () => {
+  it('segna i visti una volta sola, segnala l’ISBN sconosciuto e scrive solo con «Aggiungi»', async () => {
+    const calls: string[] = [];
+    const OTHER = '9780141439518';
+    let books: unknown[] = [
+      { isbn: ISBN, title: 'Mansfield Park', authors: ['Jane Austen'] },
+      { isbn: OTHER, title: 'Orgoglio e pregiudizio', authors: ['Jane Austen'] },
+    ];
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      const key = `${init?.method || 'GET'} ${url}`;
+      calls.push(key);
+      if (key === 'GET /api/auth/status') return new Response(JSON.stringify({ authenticated: true }));
+      if (key === 'GET /api/books') return new Response(JSON.stringify(books));
+      if (key === 'POST /api/books') { const b = { isbn: '9781234567897', title: 'Nuovo', authors: [] }; books = [...books, b]; return new Response(JSON.stringify({ status: 'saved', book: b })); }
+      return new Response(JSON.stringify({ error: 'Non trovato' }), { status: 404 });
+    }));
+    camera();
+    open();
+    const sw = await screen.findByRole('switch', { name: 'Inventario' });
+    expect(sw.closest('label')!.className).toContain('min-h-11');
+    await userEvent.click(sw);
+    await userEvent.dblClick(screen.getByRole('button', { name: 'Apri la fotocamera' }));
+    expect(await screen.findByText('Visti 1 di 2')).toBeInTheDocument();
+    await waitFor(() => expect(detect.mock.calls.length).toBeGreaterThan(2), { timeout: 2000 });
+    expect(screen.getAllByText('Mansfield Park — Jane Austen')).toHaveLength(1);
+    expect(screen.getByRole('region', { name: 'Non visti' })).toHaveTextContent('Orgoglio e pregiudizio');
+    expect(calls.some((c) => c.startsWith('POST') || c.startsWith('DELETE'))).toBe(false);
+    expect(calls.filter((c) => c.startsWith(`GET /api/books/`))).toHaveLength(0);
+
+    detect.mockImplementation(async () => [{ rawValue: '9781234567897' }]);
+    await screen.findByRole('button', { name: 'Aggiungi 9781234567897' });
+    expect(screen.getByText('Non in libreria')).toBeInTheDocument();
+    expect(calls.filter((c) => c === 'POST /api/books')).toHaveLength(0);
+    await userEvent.dblClick(screen.getByRole('button', { name: 'Aggiungi 9781234567897' }));
+    await waitFor(() => expect(calls.filter((c) => c === 'POST /api/books')).toHaveLength(1));
+    expect(await screen.findByText('Visti 2 di 3')).toBeInTheDocument();
+    detect.mockImplementation(async () => [{ rawValue: ISBN }]);
+  });
+});
