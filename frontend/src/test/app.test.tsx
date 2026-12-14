@@ -716,6 +716,28 @@ describe('app', () => {
     expect(screen.getByLabelText(/^Anno/)).toHaveValue('');
   });
 
+  it('la ricerca online dice quale fonte non ha risposto, a telefono', async () => {
+    window.innerWidth = 390;
+    server({ 'GET /api/search?title=Zzz&author=': { candidates: [], failed: ['sbn'] } });
+    open('/scansiona/manuale');
+    await userEvent.type(await screen.findByLabelText('Titolo (obbligatorio)'), 'Zzz');
+    const btn = screen.getByRole('button', { name: 'Cerca online i dati mancanti' });
+    await userEvent.click(btn);
+    expect(await screen.findByText('Non ha risposto: SBN. Riprova tra poco.')).toBeInTheDocument();
+    expect(screen.queryByText(/Nessun risultato/)).not.toBeInTheDocument();
+  });
+
+  it('con risultati parziali la ricerca online li mostra e indica la fonte mancante', async () => {
+    window.innerWidth = 390;
+    server({ 'GET /api/search?title=Persuasione&author=': { candidates: [CAND], failed: ['openlibrary'] } });
+    open('/scansiona/manuale');
+    await userEvent.type(await screen.findByLabelText('Titolo (obbligatorio)'), 'Persuasione');
+    await userEvent.click(screen.getByRole('button', { name: 'Cerca online i dati mancanti' }));
+    const sheet = await screen.findByRole('dialog');
+    expect(await within(sheet).findByRole('button', { name: /Persuasione/ })).toBeInTheDocument();
+    expect(within(sheet).getByText('Non ha risposto: Open Library.')).toBeInTheDocument();
+  });
+
   it('nella scheda in modifica la ricerca online riempie i vuoti e prende i generi', async () => {
     const book = { isbn: '9780306406171', title: 'Persuasione', authors: [] as string[], publisher: 'Già qui', genres: [] as string[] };
     server({ 'GET /api/books': [book], 'GET /api/search?title=Persuasione&author=': { candidates: [CAND] }, 'GET /api/lookup/9788893420938': { genres: ['Narrativa'] } });

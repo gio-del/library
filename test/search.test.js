@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { searchBooks } = require('../lib/search');
+const { searchBooks, searchBooksDetailed } = require('../lib/search');
 const { createServer, readConfig } = require('../server');
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status });
@@ -66,4 +66,14 @@ test('GET /api/search: sessione, titolo obbligatorio, candidati', async (t) => {
   assert.strictEqual((await get('author=a')).status, 400);
   const ok = await (await get('title=Persuasione&author=Austen')).json();
   assert.ok(ok.candidates.length > 0 && ok.candidates.length <= 8);
+  assert.deepStrictEqual(ok.failed, []);
+});
+
+test('searchBooksDetailed dice quali fonti non hanno risposto', async () => {
+  const one = await searchBooksDetailed('P', '', fake({ ol: json({ docs: [] }), sbn: new Response('', { status: 503 }) }));
+  assert.deepStrictEqual(one, { results: [], failed: ['sbn'] });
+  const none = await searchBooksDetailed('P', '', fake({ ol: json({ docs: [] }), sbn: json({ briefRecords: [] }) }));
+  assert.deepStrictEqual(none, { results: [], failed: [] });
+  const all = await searchBooksDetailed('P', '', fake({ ol: new Response('', { status: 500 }), sbn: new Response('', { status: 500 }) }));
+  assert.deepStrictEqual(all.failed, ['openlibrary', 'sbn']);
 });

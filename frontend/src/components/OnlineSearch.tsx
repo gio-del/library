@@ -23,6 +23,7 @@ export function OnlineSearch({ title, author, onPick, className }: { title: stri
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [found, setFound] = useState<Candidate[] | null>(null);
+  const [failed, setFailed] = useState<string[]>([]);
   const [err, setErr] = useState('');
   const running = useRef(false);
 
@@ -32,10 +33,13 @@ export function OnlineSearch({ title, author, onPick, className }: { title: stri
     setBusy(true);
     setErr('');
     setFound(null);
+    setFailed([]);
     setOpen(true);
     try {
       const q = new URLSearchParams({ title: title.trim(), author: author.trim() });
-      setFound((await api<{ candidates: Candidate[] }>('GET', `/api/search?${q}`)).candidates);
+      const r = await api<{ candidates: Candidate[]; failed?: string[] }>('GET', `/api/search?${q}`);
+      setFailed(Array.isArray(r.failed) ? r.failed : []);
+      setFound(r.candidates);
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -49,13 +53,16 @@ export function OnlineSearch({ title, author, onPick, className }: { title: stri
     onPick(c);
   }
 
+  const missing = failed.map((f) => SOURCES[f] || f).join(', ');
   return (
     <>
       <Button variant="ghost" className={className} disabled={busy || !title.trim()} onClick={() => void search()}><Search aria-hidden className="size-5" />Cerca online i dati mancanti</Button>
       <Sheet open={open} onOpenChange={setOpen} title="Risultati online">
         {busy && <Msg text="Cerco…" />}
         {err && <Msg error text={err} />}
-        {found && !found.length && <Msg text="Nessun risultato: i dati restano vuoti." />}
+        {found && !found.length && (failed.length
+          ? <Msg error text={`Non ha risposto: ${missing}. Riprova tra poco.`} />
+          : <Msg text="Nessun risultato: i dati restano vuoti." />)}
         {found && found.length > 0 && (
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
             {found.map((c, i) => (
@@ -69,6 +76,7 @@ export function OnlineSearch({ title, author, onPick, className }: { title: stri
             ))}
           </ul>
         )}
+        {found && found.length > 0 && failed.length > 0 && <p className="mt-2 mb-0 text-xs text-muted">Non ha risposto: {missing}.</p>}
       </Sheet>
     </>
   );
