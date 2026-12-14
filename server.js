@@ -420,7 +420,7 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
       const title = (url.searchParams.get('title') || '').trim().slice(0, 200);
       const author = (url.searchParams.get('author') || '').trim().slice(0, 200);
       if (!title) return send(res, 400, { error: 'Il titolo è obbligatorio' });
-      try { const r = await searchBooksDetailed(title, author, fetchFn); return send(res, 200, { candidates: r.results, failed: r.failed }); } catch { return send(res, 200, { candidates: [], failed: ['openlibrary', 'sbn'] }); }
+      try { const r = await searchBooksDetailed(title, author, fetchFn); return send(res, 200, { candidates: r.results, failed: r.failed }); } catch { return send(res, 200, { candidates: [], failed: ['openlibrary', 'sbn', 'googlebooks'] }); }
     }
     const one = /^\/api\/(books|lookup)\/([^/]{1,40})$/.exec(p);
     if (req.method === 'GET' && one) {
