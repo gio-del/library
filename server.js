@@ -11,7 +11,7 @@ const { createWishlist } = require('./lib/wishlist');
 const { createGoal, isValid: validGoal } = require('./lib/goal');
 const { createAuth } = require('./lib/auth');
 const { lookup, fetchCover } = require('./lib/lookup');
-const { searchBooks } = require('./lib/search');
+const { searchBooksDetailed } = require('./lib/search');
 const { classify, MAX_GENRES } = require('./lib/genres');
 const { createCoverReader } = require('./lib/coverread');
 const { exportCovers, isJpeg, cleanFields, cleanReading, cleanSeriesNo, toCsv, parseImport } = require('./lib/exporter');
@@ -420,7 +420,7 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
       const title = (url.searchParams.get('title') || '').trim().slice(0, 200);
       const author = (url.searchParams.get('author') || '').trim().slice(0, 200);
       if (!title) return send(res, 400, { error: 'Il titolo è obbligatorio' });
-      try { return send(res, 200, { candidates: await searchBooks(title, author, fetchFn) }); } catch { return send(res, 200, { candidates: [] }); }
+      try { const r = await searchBooksDetailed(title, author, fetchFn); return send(res, 200, { candidates: r.results, failed: r.failed }); } catch { return send(res, 200, { candidates: [], failed: ['openlibrary', 'sbn', 'googlebooks'] }); }
     }
     const one = /^\/api\/(books|lookup)\/([^/]{1,40})$/.exec(p);
     if (req.method === 'GET' && one) {
