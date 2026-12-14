@@ -18,10 +18,16 @@ const sbnRecs = { briefRecords: [
   { titolo: 'Persuasione / Jane Austen', autorePrincipale: 'Austen, Jane', editore: 'Rizzoli', annoPubblicazione: '2001', isbn: '978-88-93420-93-8' },
   { titolo: 'Altro', autorePrincipale: 'Rossi, Mario', pubblicazione: 'Milano : Ed, 1999' },
 ] };
-const fake = ({ ol, sbn }) => (url) => {
+const gbItems = { items: [
+  { volumeInfo: { title: 'Emma', subtitle: 'romanzo', authors: ['Jane Austen'], publisher: 'Einaudi', publishedDate: '2020-05-01', pageCount: 400, language: 'it', industryIdentifiers: [{ type: 'OTHER', identifier: 'x' }, { type: 'ISBN_13', identifier: '9788806222000' }] } },
+  { volumeInfo: { title: 'Persuasione', industryIdentifiers: [{ type: 'ISBN_10', identifier: '8893420937' }] } },
+  null, { volumeInfo: {} },
+] };
+const fake = ({ ol, sbn, gb }) => (url) => {
   const u = String(url);
   if (u.includes('openlibrary.org/search.json')) return typeof ol === 'function' ? ol() : ol;
   if (u.includes('opac.sbn.it')) return typeof sbn === 'function' ? sbn() : sbn;
+  if (u.includes('googleapis.com')) return typeof gb === 'function' ? gb() : (gb || new Response('', { status: 404 }));
   return new Response('', { status: 404 });
 };
 
@@ -66,4 +72,27 @@ test('GET /api/search: sessione, titolo obbligatorio, candidati', async (t) => {
   assert.strictEqual((await get('author=a')).status, 400);
   const ok = await (await get('title=Persuasione&author=Austen')).json();
   assert.ok(ok.candidates.length > 0 && ok.candidates.length <= 8);
+});
+
+test('Google Books: unica fonte che trova qualcosa', async () => {
+  const r = await searchBooks('Emma', '', fake({ ol: json({ docs: [] }), sbn: json({ briefRecords: [] }), gb: json(gbItems) }));
+  assert.deepStrictEqual(r[0], { isbn: '9788806222000', title: 'Emma: romanzo', authors: ['Jane Austen'], publisher: 'Einaudi', year: '2020', pages: '400', language: 'Italiano', source: 'googlebooks' });
+  assert.strictEqual(r.length, 2);
+  assert.ok(r.every((c) => c.source === 'googlebooks'));
+});
+
+test('Google Books 429 o timeout: restano le altre due fonti', async () => {
+  for (const gb of [() => new Response('', { status: 429 }), timeout]) {
+    const r = await searchBooks('P', '', fake({ ol: json(olDocs), sbn: json(sbnRecs), gb }));
+    assert.ok(r.length >= 3 && r.every((c) => c.source !== 'googlebooks'));
+  }
+});
+
+test('tre fonti: nessun ISBN doppio, al massimo 8', async () => {
+  const many = { docs: Array.from({ length: 20 }, (_, i) => ({ title: `T${i}`, isbn: [`97888934209${String(i % 10)}`.slice(0, 13)] })) };
+  const r = await searchBooks('T', '', fake({ ol: json(many), sbn: json(sbnRecs), gb: json(gbItems) }));
+  assert.ok(r.length <= 8);
+  const isbns = r.map((c) => c.isbn).filter(Boolean);
+  assert.strictEqual(new Set(isbns).size, isbns.length);
+  assert.ok(r.some((c) => c.source === 'googlebooks'));
 });
