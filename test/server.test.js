@@ -477,6 +477,37 @@ test('export e import dei desideri: nuovo formato, vecchio formato, doppioni e v
   assert.strictEqual((await (await call('POST', '/api/books/import', { books: [] }, cookie)).json()).wishlistAdded, 0);
 });
 
+test('note e obiettivo: andata e ritorno con export e import, senza sovrascrivere', async (t) => {
+  const A = await start(t);
+  const a = await A.login();
+  const empty = JSON.parse(await (await A.call('GET', '/api/books/export?format=json', undefined, a)).text());
+  assert.deepStrictEqual(Object.keys(empty), ['books', 'wishlist']);
+  await A.call('PUT', '/api/notes', { text: 'Dune\nEmma', rev: 0 }, a);
+  await A.call('PUT', '/api/goal', { goal: 12 }, a);
+  const backup = JSON.parse(await (await A.call('GET', '/api/books/export?format=json', undefined, a)).text());
+  assert.deepStrictEqual([backup.notes, backup.goal], ['Dune\nEmma', 12]);
+
+  const B = await start(t);
+  const b = await B.login();
+  const post = async (body) => (await B.call('POST', '/api/books/import', body, b)).json();
+  const read = async (p) => (await B.call('GET', p, undefined, b)).json();
+  const first = await post(backup);
+  assert.deepStrictEqual([first.notes, first.goal], ['restored', 'restored']);
+  assert.strictEqual((await read('/api/notes')).text, 'Dune\nEmma');
+  assert.strictEqual((await read('/api/goal')).goal, 12);
+  // stessi valori: niente da dire
+  const same = await post(backup);
+  assert.ok(!('notes' in same) && !('goal' in same));
+  const other = await post({ books: [], notes: 'Altro', goal: 30 });
+  assert.deepStrictEqual([other.notes, other.goal], ['kept', 'kept']);
+  assert.strictEqual((await read('/api/notes')).text, 'Dune\nEmma');
+  assert.strictEqual((await read('/api/goal')).goal, 12);
+  // oltre i limiti delle API
+  const bad = await post({ books: [], notes: 'x'.repeat(100001), goal: 1000 });
+  assert.strictEqual(bad.invalid, 2);
+  assert.ok(!('notes' in bad) && !('goal' in bad));
+});
+
 test('import: JSON malformato 400, corpo troppo grande 413', async (t) => {
   const { login, call } = await start(t);
   const cookie = await login();

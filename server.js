@@ -330,7 +330,16 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
       const all = await store.list();
       const day = new Date(now()).toISOString().slice(0, 10);
       const disposition = { 'content-disposition': `attachment; filename="libreria-${day}.${format}"` };
-      if (format === 'json') return send(res, 200, JSON.stringify({ books: all, wishlist: await wishlist.list() }, null, 2) + '\n', { ...disposition, 'content-type': 'application/json; charset=utf-8' });
+      if (format === 'json') {
+        const out = { books: all, wishlist: await wishlist.list() };
+        // un file di note o obiettivo illeggibile non deve impedire di salvare i libri
+        const skip = (what) => (e) => { console.warn(`Esportazione senza ${what}: ${e.message}`); };
+        const text = (await notes.get().catch(skip('le note')))?.text;
+        const target = (await goal.get().catch(skip('l’obiettivo')))?.goal;
+        if (text) out.notes = text;
+        if (target) out.goal = target;
+        return send(res, 200, JSON.stringify(out, null, 2) + '\n', { ...disposition, 'content-type': 'application/json; charset=utf-8' });
+      }
       return send(res, 200, toCsv(all), { ...disposition, 'content-type': 'text/csv; charset=utf-8' });
     }
     if (req.method === 'POST' && p === '/api/books/import') {
@@ -360,7 +369,14 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
       for (const b of r.books) if (await store.add(b)) added++;
       let wishlistAdded = 0;
       for (const w of r.wishlist) if (!(await store.get(w.isbn)) && (await wishlist.add(w))) wishlistAdded++;
-      return send(res, 200, { added, skipped: r.books.length - added, invalid: r.invalid, wishlistAdded });
+      // un file rovinato sul server resta com'è: i libri sono già stati importati
+      const failed = (e) => { console.warn(`Importazione: ${e.message}`); return 'failed'; };
+      const out = { added, skipped: r.books.length - added, invalid: r.invalid, wishlistAdded };
+      const n = r.notes === undefined ? null : await notes.restore(r.notes, new Date(now()).toISOString()).catch(failed);
+      const g = r.goal === undefined ? null : await goal.restore(r.goal).catch(failed);
+      if (n) out.notes = n;
+      if (g) out.goal = g;
+      return send(res, 200, out);
     }
     if (req.method === 'POST' && p === '/api/books') {
       const body = await readJson(req);

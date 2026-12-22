@@ -465,6 +465,22 @@ describe('app', () => {
     expect(await screen.findByText('Aggiunti 0 libri, saltati 0, 2 desideri')).toBeInTheDocument();
   });
 
+  it('Gestione: l\'importazione ripristina le note e la pagina Note aperta le rilegge', async () => {
+    const routes: Record<string, unknown> = { 'GET /api/notes': { text: '', rev: 0, history: [] }, 'POST /api/books/import': { added: 0, skipped: 0, invalid: 0, wishlistAdded: 0, notes: 'restored', goal: 'kept' } };
+    const calls = server(routes);
+    open('/note');
+    await waitFor(() => expect(screen.getByLabelText('Libri da leggere o da acquistare')).toBeEnabled());
+    routes['GET /api/notes'] = { text: 'Dune', rev: 1, history: [] };
+    const fetchMock = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) => (url === '/api/notes' && !init?.method?.startsWith('P') ? new Response(JSON.stringify(routes['GET /api/notes'])) : fetchMock(url, init)));
+    await userEvent.click(screen.getByRole('button', { name: 'Altro' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: /Importa/ }));
+    await userEvent.upload(screen.getByLabelText('File da importare'), new File([JSON.stringify({ books: [], notes: 'Dune', goal: 5 })], 'libreria.json', { type: 'application/json' }));
+    expect(await screen.findByText('Aggiunti 0 libri, saltati 0, note ripristinate, obiettivo già impostato, non toccato')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText('Libri da leggere o da acquistare')).toHaveValue('Dune'));
+    expect(calls.some((c) => c === 'PUT /api/notes')).toBe(false);
+  });
+
   it('Gestione apre le Statistiche, con i numeri della Libreria e il ritorno', async () => {
     server();
     open('/libreria');

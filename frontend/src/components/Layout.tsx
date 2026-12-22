@@ -39,7 +39,12 @@ export function BottomNav() {
 }
 
 
-export function TopBar() {
+// esito di note e obiettivo nell'importazione; assente = il file non li ha o sono già uguali
+type Restore = 'restored' | 'kept' | 'failed';
+const NOTES_MSG: Record<Restore, string> = { restored: 'note ripristinate', kept: 'note già presenti, non toccate', failed: 'note non ripristinate' };
+const GOAL_MSG: Record<Restore, string> = { restored: 'obiettivo ripristinato', kept: 'obiettivo già impostato, non toccato', failed: 'obiettivo non ripristinato' };
+
+export function TopBar({ onNotesRestored }: { onNotesRestored(): void }) {
   const { logout } = useAuth();
   const { load, setAll } = useBooks();
   const { toast } = useToast();
@@ -57,10 +62,11 @@ export function TopBar() {
       try {
         let data: unknown;
         try { data = JSON.parse(await file.text()); } catch { throw new Error('Il file non è un JSON valido'); }
-        const r = await api<{ added: number; skipped: number; invalid: number; wishlistAdded?: number; covers?: number }>('POST', '/api/books/import', data);
+        const r = await api<{ added: number; skipped: number; invalid: number; wishlistAdded?: number; covers?: number; notes?: Restore; goal?: Restore }>('POST', '/api/books/import', data);
         await load();
+        if (r.notes === 'restored') onNotesRestored();
         if (r.covers !== undefined) { toast(`Rimesse ${r.covers} ${r.covers === 1 ? 'copertina' : 'copertine'}, saltate ${r.skipped}`); return; }
-        toast(`Aggiunti ${r.added} libri, saltati ${r.skipped}${r.wishlistAdded ? `, ${r.wishlistAdded} ${r.wishlistAdded === 1 ? 'desiderio' : 'desideri'}` : ''}${r.invalid ? `, non validi ${r.invalid}` : ''}`);
+        toast(`Aggiunti ${r.added} libri, saltati ${r.skipped}${r.wishlistAdded ? `, ${r.wishlistAdded} ${r.wishlistAdded === 1 ? 'desiderio' : 'desideri'}` : ''}${r.invalid ? `, non validi ${r.invalid}` : ''}${r.notes ? `, ${NOTES_MSG[r.notes]}` : ''}${r.goal ? `, ${GOAL_MSG[r.goal]}` : ''}`);
       } catch (e) { toast((e as Error).message, true); }
     });
   }
@@ -123,11 +129,13 @@ export function TopBar() {
 }
 
 export function Layout() {
+  // cambia dopo un'importazione che ripristina le note: la pagina Note, se aperta, le rilegge
+  const [version, setVersion] = useState(0);
   return (
     <div className="min-h-dvh pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
-      <TopBar />
+      <TopBar onNotesRestored={() => setVersion((v) => v + 1)} />
       <Ornament />
-      <main className="mx-auto max-w-2xl px-4 py-4"><Outlet /></main>
+      <main key={version} className="mx-auto max-w-2xl px-4 py-4"><Outlet /></main>
       <BottomNav />
     </div>
   );
