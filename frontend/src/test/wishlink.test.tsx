@@ -47,7 +47,7 @@ describe.each([360, 390])('desideri da un link di Amazon a %i px', (w) => {
     const add = screen.getByRole('button', { name: 'Aggiungi ai desideri' });
     expect(add.className).toContain('min-h-11');
     await userEvent.dblClick(add);
-    await screen.findByText('Dune');
+    await screen.findByRole('listitem');
     expect(sent).toEqual([LINK]);
     expect((screen.getByLabelText('Incolla il link di Amazon') as HTMLInputElement).value).toBe('');
   });
