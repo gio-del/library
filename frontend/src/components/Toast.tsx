@@ -12,7 +12,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const toast = useCallback((text: string, error = false, action?: ToastAction) => {
     clearTimeout(timer.current);
     setT({ text, error, action });
-    timer.current = setTimeout(() => setT(null), action ? 8000 : error ? 6000 : 3500);
+    timer.current = setTimeout(() => setT(null), action ? 8000 : error || text.length > 80 ? 6000 : 3500);
   }, []);
   useEffect(() => () => clearTimeout(timer.current), []);
   const value = useMemo(() => ({ toast }), [toast]);
