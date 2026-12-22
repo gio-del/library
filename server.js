@@ -147,26 +147,31 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
   }
 
   // Riprova la ricerca di un libro salvato senza dati o senza copertina.
+  // La rete dura secondi: il risultato si unisce al libro com'è adesso, solo nei campi vuoti.
   async function retryBook(isbn) {
     const old = await store.get(isbn);
     if (!old) return null;
-    const book = { ...old };
     const sources = {};
+    let found = null;
+    let cover = null;
     if (old.lookup !== 'failed') {
-      // dati già presenti: si cerca solo la copertina
-      const cover = await fetchCover(old.isbn, fetchFn);
-      if (cover) await saveCover(book, cover);
+      // dati già presenti: si cerca solo la copertina mancante
+      if (!old.cover) cover = await fetchCover(isbn, fetchFn);
     } else {
-      // libro senza dati: si riempiono solo i campi ancora vuoti, mai quelli compilati a mano
-      const found = { ...old };
-      await fillBook(found, sources, { cover: !old.cover });
-      const empty = (v) => (Array.isArray(v) ? !v.length : !v);
-      for (const [k, v] of Object.entries(found)) if (!(k in old) || empty(old[k]) || ['lookup', 'subjects', 'dewey', 'source', 'genres'].includes(k)) book[k] = v;
-      if (old.genresManual) book.genres = old.genres;
-      if (found.lookup === undefined) delete book.lookup;
-      if (!empty(old.cover)) book.cover = old.cover;
+      try { found = await lookup(isbn, fetchFn, { outcomes: sources }); } catch { /* trattato come non trovato */ }
+      cover = found && found.cover;
     }
-    const saved = await store.replace(book);
+    const saved = await store.update(isbn, async (cur) => {
+      const book = { ...cur };
+      if (found) {
+        for (const k of ['title', 'authors', 'publisher', 'year']) if (!book[k] || !book[k].length) book[k] = found[k];
+        Object.assign(book, { source: found.source, subjects: found.subjects || [], dewey: found.dewey || '' });
+        if (!book.genresManual) book.genres = classify(book.subjects, { dewey: book.dewey, title: book.title, description: book.description });
+        delete book.lookup;
+      }
+      if (cover && !book.cover) await saveCover(book, cover);
+      return book;
+    });
     return saved ? { book: saved, sources } : null;
   }
 
@@ -479,13 +484,15 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
     if (req.method === 'PUT' && cv) {
       const img = await readRaw(req, MAX_COVER_UPLOAD);
       if (img.length < 4 || img[0] !== 0xff || img[1] !== 0xd8 || img[2] !== 0xff) return send(res, 400, { error: 'Immagine non valida (serve un JPEG)' });
-      const old = await store.get(cv[1]);
-      if (!old) return send(res, 404, { error: 'Non trovato' });
-      const book = { ...old };
-      await saveCover(book, img);
-      if (!book.cover) return send(res, 500, { error: 'Copertina non salvata' });
-      book.coverSource = 'user';
-      return send(res, 200, { book: await store.replace(book) });
+      let failed = false;
+      const book = await store.update(cv[1], async (cur) => {
+        const next = { ...cur, cover: null };
+        await saveCover(next, img);
+        if (!next.cover) { failed = true; return cur; }
+        return { ...next, coverSource: 'user' };
+      });
+      if (failed) return send(res, 500, { error: 'Copertina non salvata' });
+      return book ? send(res, 200, { book }) : send(res, 404, { error: 'Non trovato' });
     }
     const m = /^\/api\/books\/([\d-]{10,17}|\d{9}X|m[0-9a-f]{12})$/.exec(p);
     if (req.method === 'DELETE' && m) {
