@@ -74,7 +74,7 @@ for (const [name, route] of [['ricerca singola', `/api/books/${ISBN}/lookup`], [
     await call('DELETE', `/api/books/${ISBN}`);
     search.release();
     await search.pending;
-    assert.deepStrictEqual((await call('GET', '/api/books')).books, []);
+    assert.deepStrictEqual(await call('GET', '/api/books'), []);
     assert.ok(!fs.existsSync(path.join(dataDir, 'covers', `${ISBN}.jpg`)));
   });
 }
