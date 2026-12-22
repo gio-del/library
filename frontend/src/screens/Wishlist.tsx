@@ -1,11 +1,12 @@
-import { ExternalLink, Share2, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { ExternalLink, Plus, Share2, Trash2 } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { amazonSearchUrl, wishlistText } from '../lib/books';
-import { api } from '../lib/api';
+import { api, ApiError } from '../lib/api';
 import { shareText } from '../lib/share';
 import type { Book, WishItem } from '../lib/types';
 import { useBooks } from '../state/books';
-import { Button, Cover, Msg } from '../components/ui';
+import { Button, Cover, Field, Input, Msg } from '../components/ui';
 import { SubPage } from '../components/SubPage';
 import { useToast } from '../components/Toast';
 
@@ -19,6 +20,50 @@ export function Wishlist() {
   useEffect(() => {
     api<WishItem[]>('GET', '/api/wishlist').then(setItems).catch((e: Error) => setErr(e.message));
   }, []);
+
+  // «Condividi → Libreria» (share_target del manifest) apre /desideri?title=…&text=…&url=…
+  const [params, setParams] = useSearchParams();
+  const [link, setLink] = useState('');
+  const [linkErr, setLinkErr] = useState('');
+  const [adding, setAdding] = useState(false);
+  const addingRef = useRef(false);
+  const shared = useRef(false);
+
+  // false solo se è scaduta la sessione: la condivisione resta nell'indirizzo e riparte dopo il login.
+  async function addLink(text: string) {
+    if (addingRef.current) return true;
+    addingRef.current = true;
+    setAdding(true);
+    setLinkErr('');
+    let done = true;
+    try {
+      // il link è in fondo al testo condiviso: se è troppo lungo si tiene la coda
+      const r = await api<{ status: 'saved' | 'exists' }>('POST', '/api/wishlist/amazon', { text: text.slice(-1000) });
+      setLink('');
+      toast(r.status === 'exists' ? 'È già tra i desideri' : 'Aggiunto ai desideri');
+      setItems(await api<WishItem[]>('GET', '/api/wishlist'));
+    } catch (e) {
+      done = !(e instanceof ApiError && e.status === 401);
+      setLinkErr((e as Error).message);
+    }
+    addingRef.current = false;
+    setAdding(false);
+    return done;
+  }
+
+  useEffect(() => {
+    const text = ['title', 'text', 'url'].map((k) => params.get(k)).filter(Boolean).join(' ');
+    if (!text || shared.current) return;
+    shared.current = true;
+    setLink(text);
+    void addLink(text).then((done) => { if (done) setParams({}, { replace: true, state: { shared: true } }); });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    if (link.trim()) void addLink(link);
+    else setLinkErr('Incolla prima il link');
+  }
 
   const drop = (isbn: string) => setItems((cur) => (cur || []).filter((x) => x.isbn !== isbn));
 
@@ -65,8 +110,14 @@ export function Wishlist() {
 
   return (
     <SubPage title="Desideri" fallback="/libreria">
+      <form onSubmit={submit} noValidate className="mb-4 rounded-2xl bg-paper px-3 pb-3 pt-px shadow-sm">
+        <Field label="Incolla il link di Amazon" error={linkErr}>
+          <Input value={link} onChange={(e) => { setLink(e.target.value); setLinkErr(''); }} inputMode="url" enterKeyHint="send" autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="https://www.amazon.it/dp/…" />
+        </Field>
+        <Button type="submit" className="w-full" disabled={adding}><Plus aria-hidden className="size-5" />{adding ? 'Cerco il libro…' : 'Aggiungi ai desideri'}</Button>
+      </form>
       {!err && items !== null && <Button className="mb-3" disabled={items.length === 0} onClick={() => void share()}><Share2 aria-hidden className="size-5" />Condividi la lista</Button>}
-      {err ? <Msg text={err} error /> : items === null ? <Msg text="Carico…" /> : items.length === 0 ? <Msg text="Nessun desiderio: dalla schermata Scansiona puoi segnare i libri da comprare." /> : (
+      {err ? <Msg text={err} error /> : items === null ? <Msg text="Carico…" /> : items.length === 0 ? <Msg text="Nessun desiderio: incolla qui sopra un link di Amazon o segna i libri dalla schermata Scansiona." /> : (
         <ul className="m-0 flex list-none flex-col gap-3 p-0">
           {items.map((w) => (
             <li key={w.isbn} className="flex gap-3 rounded-2xl bg-paper p-3 shadow-sm">

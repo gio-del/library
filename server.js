@@ -14,6 +14,7 @@ const { lookup, fetchCover } = require('./lib/lookup');
 const { searchBooksDetailed } = require('./lib/search');
 const { classify, MAX_GENRES } = require('./lib/genres');
 const { createCoverReader } = require('./lib/coverread');
+const { resolveIsbn } = require('./lib/amazon');
 const { exportCovers, isJpeg, cleanFields, cleanReading, cleanSeriesNo, toCsv, parseImport } = require('./lib/exporter');
 
 const MAX_BODY = 4096;
@@ -284,6 +285,12 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
       const isbn = normalize((await readJson(req)).isbn);
       if (!isbn) return send(res, 400, { error: 'ISBN non valido' });
       const r = await addWish(isbn);
+      return send(res, r.status, r.body);
+    }
+    if (p === '/api/wishlist/amazon' && req.method === 'POST') {
+      const found = await resolveIsbn((await readJson(req)).text, fetchFn);
+      if (!found.isbn) return send(res, found.status, { error: found.error });
+      const r = await addWish(found.isbn);
       return send(res, r.status, r.body);
     }
     if (p === '/api/wishlist/restore' && req.method === 'POST') {

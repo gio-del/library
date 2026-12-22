@@ -829,3 +829,17 @@ test('export e import delle copertine a mano: stessi byte su una cartella vuota,
   // e la copertina ripristinata è di nuovo esportabile
   assert.deepStrictEqual(Object.keys((await (await B.call('GET', '/api/books/export?format=covers', undefined, cb)).json()).covers).sort(), [mIsbn, '9780804429573'].sort());
 });
+
+test('desideri da un link di Amazon: aggiunge, segnala il doppione, rifiuta gli altri, serve la sessione', async (t) => {
+  const { call, login } = await start(t);
+  assert.strictEqual((await call('POST', '/api/wishlist/amazon', { text: 'amazon.it/dp/0306406152' })).status, 401);
+  const c = await login();
+  const bad = await call('POST', '/api/wishlist/amazon', { text: 'https://www.amazon.it/dp/B08N5WRWNW' }, c);
+  assert.strictEqual(bad.status, 400);
+  assert.match((await bad.json()).error, /Kindle/);
+  assert.deepStrictEqual(await (await call('GET', '/api/wishlist', undefined, c)).json(), []);
+  const r = await call('POST', '/api/wishlist/amazon', { text: 'Guarda https://www.amazon.it/dp/0306406152' }, c);
+  assert.strictEqual(r.status, 201);
+  assert.strictEqual((await r.json()).item.isbn, '9780306406157');
+  assert.strictEqual((await (await call('POST', '/api/wishlist/amazon', { text: 'amazon.it/dp/0306406152' }, c)).json()).status, 'exists');
+});
