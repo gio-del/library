@@ -20,7 +20,7 @@ function server(over: Record<string, unknown> = {}) {
     calls.push(key);
     if (init?.method === 'PATCH') await new Promise((r) => setTimeout(r, 200));
     const hit = routes[key];
-    if (hit === undefined) return new Response(JSON.stringify({ error: 'Non trovato' }), { status: 404 });
+    if (hit === undefined) return new Response(JSON.stringify({ error: 'Not found' }), { status: 404 });
     return new Response(JSON.stringify(hit), { status: 200 });
   }));
   return calls;
@@ -77,8 +77,8 @@ describe('app', () => {
     await userEvent.click(await screen.findByRole('link', { name: /Narnia/ }));
     await userEvent.click(await screen.findByRole('button', { name: 'Back' }));
     expect(await screen.findByRole('searchbox', { name: 'Search the library' })).toHaveValue('narnia');
-    expect(within(screen.getByTestId('active-filters')).getByRole('button', { name: 'Remove il filtro Text narnia' })).toBeInTheDocument();
-    expect(within(screen.getByTestId('active-filters')).getByRole('button', { name: 'Remove il filtro Fiction' })).toBeInTheDocument();
+    expect(within(screen.getByTestId('active-filters')).getByRole('button', { name: 'Remove filter Text narnia' })).toBeInTheDocument();
+    expect(within(screen.getByTestId('active-filters')).getByRole('button', { name: 'Remove filter Fiction' })).toBeInTheDocument();
     await waitFor(() => expect(window.scrollTo).toHaveBeenCalledWith({ top: 240 }));
     await userEvent.click(screen.getByRole('button', { name: 'Filters' }));
     expect(screen.getByRole('button', { name: 'Rating' })).toHaveAttribute('aria-pressed', 'true');
@@ -108,7 +108,7 @@ describe('app', () => {
 
   it('la copertina nella scheda si ingrandisce e si chiude con X, Esc e tocco fuori', async () => {
     server();
-    open('/book/9780306406157');
+    open('/libro/9780306406157');
     const cover = await screen.findByRole('button', { name: 'Enlarge the cover' });
     await userEvent.click(cover);
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
@@ -126,7 +126,7 @@ describe('app', () => {
 
   it('senza copertina la scheda non ha il pulsante di ingrandimento', async () => {
     server({ 'GET /api/books': [{ isbn: '9780306406188', title: 'Senza', authors: [], genres: ['Narrativa'] }] });
-    open('/book/9780306406188');
+    open('/libro/9780306406188');
     await screen.findByRole('heading', { level: 2, name: 'Senza' });
     expect(screen.queryByRole('button', { name: 'Enlarge the cover' })).toBeNull();
   });
@@ -147,7 +147,7 @@ describe('app', () => {
     open('/libreria');
     await screen.findByText('Mansfield Park');
     expect(screen.queryByRole('button', { name: /Re-read genres/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Cerca di nuovo i books/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Look up the data again/ })).not.toBeInTheDocument();
   });
 
   it('i chip di stato restringono l’elenco e contano', async () => {
@@ -177,11 +177,11 @@ describe('app', () => {
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search the library' }), '  PERCHE ');
     expect(screen.getByText('Sapiens')).toBeInTheDocument();
     expect(screen.queryByText('Mansfield Park')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Remove il filtro Text PERCHE' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove filter Text PERCHE' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /^Read/ }));
     expect(screen.queryByText('Sapiens')).not.toBeInTheDocument();
     expect(screen.getByText('No book matches the filters.')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Remove il filtro Text PERCHE' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove filter Text PERCHE' }));
     expect(screen.getByText('Narnia')).toBeInTheDocument();
     expect(screen.getByRole('searchbox')).toHaveValue('');
   });
@@ -225,7 +225,7 @@ describe('app', () => {
     expect(screen.queryByText('Mansfield Park')).not.toBeInTheDocument();
     expect(screen.getByText('Sapiens')).toBeInTheDocument();
     expect(screen.getByTestId('filter-dot')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Remove il filtro Non-fiction' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove filter Non-fiction' }));
     expect(screen.getByText('Mansfield Park')).toBeInTheDocument();
     expect(screen.queryByTestId('filter-dot')).not.toBeInTheDocument();
   });
@@ -244,7 +244,7 @@ describe('app', () => {
     const scorrevoli = [...container.querySelectorAll('*')].filter((el) => /(^|\s)overflow-x-(auto|scroll)(\s|$)/.test(el.getAttribute('class') || ''));
     expect(scorrevoli).toHaveLength(0);
     expect(stato.className).toContain('grid-cols-3');
-    await userEvent.click(screen.getByRole('button', { name: 'Remove il filtro Non-fiction' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove filter Non-fiction' }));
     expect(screen.queryByTestId('active-filters')).not.toBeInTheDocument();
   });
 
@@ -319,15 +319,15 @@ describe('app', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Filters' }));
     await userEvent.click(within(await screen.findByRole('group', { name: 'Sort by' })).getByRole('button', { name: 'Rating' }));
     const min = within(screen.getByRole('group', { name: 'Minimum rating' }));
-    await userEvent.click(min.getByRole('button', { name: '4 stelle' }));
-    await userEvent.click(min.getByRole('button', { name: '4 stelle' }));
-    expect(min.getByRole('button', { name: '4 stelle' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(min.getByRole('button', { name: '4 stars' }));
+    await userEvent.click(min.getByRole('button', { name: '4 stars' }));
+    expect(min.getByRole('button', { name: '4 stars' })).toHaveAttribute('aria-pressed', 'true');
     await userEvent.keyboard('{Escape}');
     expect(titles()).toHaveLength(1);
     expect(titles()[0]).toContain('Dune');
     expect(screen.getByTestId('filter-dot')).toBeInTheDocument();
     expect([...container.querySelectorAll('*')].filter((el) => /overflow-x-(auto|scroll)/.test(el.getAttribute('class') || ''))).toHaveLength(0);
-    await userEvent.click(screen.getByRole('button', { name: 'Remove il filtro Minimum rating 4' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove filter Minimum rating 4' }));
     expect(titles().map((t) => t!.match(/Dune|Narnia|Mansfield/)![0])).toEqual(['Dune', 'Narnia', 'Mansfield']);
     expect(screen.queryByTestId('active-filters')).not.toBeInTheDocument();
   });
@@ -353,7 +353,7 @@ describe('app', () => {
     expect(titles()).toHaveLength(2);
     expect(screen.queryByText('Mansfield Park')).not.toBeInTheDocument();
     expect([...container.querySelectorAll('*')].filter((el) => /overflow-x-(auto|scroll)/.test(el.getAttribute('class') || ''))).toHaveLength(0);
-    await userEvent.click(screen.getByRole('button', { name: /^Remove il filtro Series Le cronache/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Remove filter Series Le cronache/ }));
     expect(titles()).toHaveLength(3);
     await userEvent.click(screen.getByRole('button', { name: 'Filters' }));
     await userEvent.click(within(await screen.findByRole('group', { name: 'Series' })).getByRole('button', { name: /Le cronache di Narnia/ }));
@@ -379,13 +379,13 @@ describe('app', () => {
     await userEvent.click(lang.getByRole('button', { name: /^it/ }));
     expect(titles()).toHaveLength(2);
     expect(screen.queryByText('Mansfield Park')).not.toBeInTheDocument();
-    const chip = screen.getByRole('button', { name: 'Remove il filtro Language it' });
+    const chip = screen.getByRole('button', { name: 'Remove filter Language it' });
     await userEvent.click(chip);
     expect(titles()).toHaveLength(3);
     await userEvent.click(screen.getByRole('button', { name: 'Filters' }));
     await userEvent.click(within(await screen.findByRole('group', { name: 'Publisher' })).getByRole('button', { name: /^Penguin/ }));
     expect(titles()).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Remove il filtro Publisher Penguin' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove filter Publisher Penguin' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Filters' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Reset all' }));
     expect(titles()).toHaveLength(3);
@@ -418,24 +418,24 @@ describe('app', () => {
     const calls = server({ 'POST /api/books/classify': { books: [{ ...BOOKS[0], genres: ['Classici'] }], changed: 1 } });
     open('/libreria');
     await screen.findByText('Mansfield Park');
-    await userEvent.click(screen.getByRole('button', { name: 'Altro' }));
+    await userEvent.click(screen.getByRole('button', { name: 'More' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: /Re-read genres/ }));
     expect(calls.some((c) => c.startsWith('POST'))).toBe(false);
     await userEvent.click(await screen.findByRole('button', { name: 'Re-read genres' }));
-    expect(await screen.findByText('Generi aggiornati su 1 books')).toBeInTheDocument();
+    expect(await screen.findByText('Genres updated on 1 books')).toBeInTheDocument();
   });
 
   it('Gestione: esporta come allegato e importa un file con il riepilogo', async () => {
     const calls = server({ 'POST /api/books/import': { added: 2, skipped: 1, invalid: 0 } });
     open('/libreria');
     await screen.findByText('Mansfield Park');
-    await userEvent.click(screen.getByRole('button', { name: 'Altro' }));
-    expect(await screen.findByRole('menuitem', { name: /Esporta \(JSON\)/ })).toHaveAttribute('href', '/api/books/export?format=json');
-    expect(screen.getByRole('menuitem', { name: /Esporta \(CSV\)/ })).toHaveAttribute('href', '/api/books/export?format=csv');
+    await userEvent.click(screen.getByRole('button', { name: 'More' }));
+    expect(await screen.findByRole('menuitem', { name: /Export \(JSON\)/ })).toHaveAttribute('href', '/api/books/export?format=json');
+    expect(screen.getByRole('menuitem', { name: /Export \(CSV\)/ })).toHaveAttribute('href', '/api/books/export?format=csv');
     await userEvent.click(screen.getByRole('menuitem', { name: /Import/ }));
     const file = new File([JSON.stringify([{ isbn: '9780306406157' }])], 'libreria.json', { type: 'application/json' });
     await userEvent.upload(screen.getByLabelText('File to import'), file);
-    expect(await screen.findByText('Aggiunti 2 books, saltati 1')).toBeInTheDocument();
+    expect(await screen.findByText('Added 2 books, skipped 1')).toBeInTheDocument();
     expect(calls.filter((c) => c === 'POST /api/books/import').length).toBe(1);
   });
 
@@ -443,7 +443,7 @@ describe('app', () => {
     server({ 'POST /api/books/import': { covers: 2, skipped: 1 } });
     open('/libreria');
     await screen.findByText('Mansfield Park');
-    await userEvent.click(screen.getByRole('button', { name: 'Altro' }));
+    await userEvent.click(screen.getByRole('button', { name: 'More' }));
     const link = await screen.findByRole('menuitem', { name: /Export covers/ });
     expect(link).toHaveAttribute('href', '/api/books/export?format=covers');
     expect(link).toHaveAttribute('download');
@@ -451,18 +451,18 @@ describe('app', () => {
     await userEvent.click(screen.getByRole('menuitem', { name: /Import/ }));
     const file = new File([JSON.stringify({ covers: {} })], 'copertine.json', { type: 'application/json' });
     await userEvent.upload(screen.getByLabelText('File to import'), file);
-    expect(await screen.findByText('Rimesse 2 copertine, saltate 1')).toBeInTheDocument();
+    expect(await screen.findByText('Restored 2 covers, skipped 1')).toBeInTheDocument();
   });
 
   it('Gestione: dopo l\'importazione dice quanti desideri sono stati aggiunti', async () => {
     server({ 'POST /api/books/import': { added: 0, skipped: 0, invalid: 0, wishlistAdded: 2 } });
     open('/libreria');
     await screen.findByText('Mansfield Park');
-    await userEvent.click(screen.getByRole('button', { name: 'Altro' }));
+    await userEvent.click(screen.getByRole('button', { name: 'More' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: /Import/ }));
     const file = new File([JSON.stringify({ books: [], wishlist: [] })], 'libreria.json', { type: 'application/json' });
     await userEvent.upload(screen.getByLabelText('File to import'), file);
-    expect(await screen.findByText('Aggiunti 0 books, saltati 0, 2 wishes')).toBeInTheDocument();
+    expect(await screen.findByText('Added 0 books, skipped 0, 2 wishes')).toBeInTheDocument();
   });
 
   it('Gestione: l\'importazione ripristina le note e la pagina Note aperta le rilegge', async () => {
@@ -473,10 +473,10 @@ describe('app', () => {
     routes['GET /api/notes'] = { text: 'Dune', rev: 1, history: [] };
     const fetchMock = vi.mocked(fetch).getMockImplementation()!;
     vi.mocked(fetch).mockImplementation(async (url, init) => (url === '/api/notes' && !init?.method?.startsWith('P') ? new Response(JSON.stringify(routes['GET /api/notes'])) : fetchMock(url, init)));
-    await userEvent.click(screen.getByRole('button', { name: 'Altro' }));
+    await userEvent.click(screen.getByRole('button', { name: 'More' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: /Import/ }));
     await userEvent.upload(screen.getByLabelText('File to import'), new File([JSON.stringify({ books: [], notes: 'Dune', goal: 5 })], 'libreria.json', { type: 'application/json' }));
-    expect(await screen.findByText('Aggiunti 0 books, saltati 0, notes restored, goal already set, not touched')).toBeInTheDocument();
+    expect(await screen.findByText('Added 0 books, skipped 0, notes restored, goal already set, not touched')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByLabelText('Books to read or buy')).toHaveValue('Dune'));
     expect(calls.some((c) => c === 'PUT /api/notes')).toBe(false);
   });
@@ -485,12 +485,12 @@ describe('app', () => {
     server();
     open('/libreria');
     await screen.findByText('Mansfield Park');
-    await userEvent.click(screen.getByRole('button', { name: 'Altro' }));
+    await userEvent.click(screen.getByRole('button', { name: 'More' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: /Statistics/ }));
     expect(await screen.findByRole('heading', { name: 'Statistics' })).toBeInTheDocument();
     expect(screen.getByText('2', { selector: 'p' })).toBeInTheDocument();
-    expect(screen.getByRole('progressbar', { name: 'Books read' })).toHaveAttribute('aria-valuetext', '1 letti su 2 (50%)');
-    expect(screen.getByRole('img', { name: 'Fiction: 2 su 2' })).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Books read' })).toHaveAttribute('aria-valuetext', '1 read of 2 (50%)');
+    expect(screen.getByRole('img', { name: 'Fiction: 2 of 2' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(await screen.findByText('Mansfield Park')).toBeInTheDocument();
   });
@@ -503,9 +503,9 @@ describe('app', () => {
     ] });
     open('/statistiche');
     expect(await screen.findByRole('heading', { name: 'Authors' })).toBeInTheDocument();
-    expect(screen.getByText('2 books · 1 letti')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Mostra i books di Herbert' })).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Mostra i books di Jane Austen' }));
+    expect(screen.getByText('2 books · 1 read')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show books by Herbert' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Show books by Jane Austen' }));
     expect(await screen.findByText('Author Jane Austen')).toBeInTheDocument();
     expect(screen.queryByText('Dune')).toBeNull();
   });
@@ -525,7 +525,7 @@ describe('app', () => {
     ] });
     open('/statistiche');
     expect(await screen.findByRole('heading', { name: 'Languages' })).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'Italiano: 2' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Italian: 2' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Top publishers' })).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Einaudi: 2' })).toBeInTheDocument();
   });
@@ -541,7 +541,7 @@ describe('app', () => {
   it('Statistiche con libreria vuota mostra un messaggio', async () => {
     server({ 'GET /api/books': [] });
     open('/statistiche');
-    expect(await screen.findByText(/La libreria è vuota/)).toBeInTheDocument();
+    expect(await screen.findByText(/The library is empty/)).toBeInTheDocument();
   });
 
   it('Gestione: un file che non è JSON dà un errore e non chiama il server', async () => {
@@ -555,7 +555,7 @@ describe('app', () => {
 
   it('un doppio tocco su «Segna come letto» manda una sola richiesta', async () => {
     const calls = server({ 'PATCH /api/books/9780306406157': { book: { ...BOOKS[0], read: true } } });
-    open('/book/9780306406157');
+    open('/libro/9780306406157');
     const btn = await screen.findByRole('button', { name: 'Mark as read' });
     await userEvent.dblClick(btn);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Mark as to read' })).toBeInTheDocument());
@@ -577,20 +577,20 @@ describe('app', () => {
       }
       return base(u, i);
     }));
-    open('/book/9780306406157');
+    open('/libro/9780306406157');
     await userEvent.click(await screen.findByRole('button', { name: 'Mark as read' }));
     expect(bodies[0]).toEqual({ read: true, readAt: today });
     const group = await screen.findByRole('group', { name: 'Rating' });
-    expect(within(group).getAllByRole('button', { name: /stell[ae] su 5/ })).toHaveLength(5);
-    expect(within(group).getByRole('button', { name: '1 stella su 5' }).querySelector('svg')).not.toBeNull();
+    expect(within(group).getAllByRole('button', { name: /stars? out of 5/ })).toHaveLength(5);
+    expect(within(group).getByRole('button', { name: '1 star out of 5' }).querySelector('svg')).not.toBeNull();
     expect(screen.getByLabelText('Finished reading on')).toHaveValue(today);
-    await userEvent.click(within(group).getByRole('button', { name: '4 stelle su 5' }));
+    await userEvent.click(within(group).getByRole('button', { name: '4 stars out of 5' }));
     await waitFor(() => expect(bodies[1]).toEqual({ rating: 4 }));
   });
 
   it('scheda: un libro non letto non mostra il voto', async () => {
     server();
-    open('/book/9780306406157');
+    open('/libro/9780306406157');
     await screen.findByRole('button', { name: 'Mark as read' });
     expect(screen.queryByRole('group', { name: 'Rating' })).toBeNull();
     expect(screen.queryByLabelText('Finished reading on')).toBeNull();
@@ -604,9 +604,9 @@ describe('app', () => {
       if (i?.method === 'PATCH') { bodies.push(JSON.parse(String(i.body))); return new Response(JSON.stringify({ book: BOOKS[1] }), { status: 200 }); }
       return base(u, i);
     }));
-    open('/book/9780306406164');
+    open('/libro/9780306406164');
     const group = await screen.findByRole('group', { name: 'Rating' });
-    const three = within(group).getByRole('button', { name: '3 stelle su 5' });
+    const three = within(group).getByRole('button', { name: '3 stars out of 5' });
     expect(three).toHaveAttribute('aria-pressed', 'true');
     await userEvent.click(three);
     await waitFor(() => expect(bodies).toEqual([{ rating: null }]));
@@ -616,7 +616,7 @@ describe('app', () => {
     const d = todayIso();
     server({ 'GET /api/books': [{ ...BOOKS[1], rating: 4, readAt: d }, { ...BOOKS[0], read: true, rating: 5, readAt: d }] });
     open('/statistiche');
-    expect(await screen.findByText('4,5')).toBeInTheDocument();
+    expect(await screen.findByText('4.5')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Read in the last 6 months' })).toBeInTheDocument();
     expect(screen.getAllByRole('img', { name: /: 2$/ }).length).toBeGreaterThan(0);
   });
@@ -633,20 +633,20 @@ describe('app', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Set a goal' }));
     await userEvent.type(screen.getByLabelText('Books to read this year'), '0');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('da 1 a 999');
+    expect(await screen.findByRole('alert')).toHaveTextContent('from 1 to 999');
     await userEvent.clear(screen.getByLabelText('Books to read this year'));
     await userEvent.type(screen.getByLabelText('Books to read this year'), '4');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('1 di 4')).toBeInTheDocument();
-    const bar = screen.getByRole('progressbar', { name: /^Obiettivo/ });
+    expect(await screen.findByText('1 of 4')).toBeInTheDocument();
+    const bar = screen.getByRole('progressbar', { name: /goal$/ });
     expect(bar).toHaveAttribute('aria-valuenow', '1');
-    expect(bar).toHaveAttribute('aria-valuetext', '1 di 4 books (25%)');
+    expect(bar).toHaveAttribute('aria-valuetext', '1 of 4 books (25%)');
     expect(screen.getByRole('button', { name: /Edit goal/ })).toBeInTheDocument();
   });
 
   it('eliminare un libro passa da una conferma e torna all’elenco', async () => {
     const calls = server({ 'DELETE /api/books/9780306406157': {} });
-    open('/book/9780306406157');
+    open('/libro/9780306406157');
     await userEvent.click(await screen.findByRole('button', { name: /Delete/ }));
     expect(calls.some((c) => c.startsWith('DELETE'))).toBe(false);
     const dialog = await screen.findByRole('alertdialog');
@@ -689,7 +689,7 @@ describe('app', () => {
     const calls = server({ 'GET /api/books': [book], 'PATCH /api/books/9780306406171': { book: { ...book, genres: ['Fantasy', 'Romantasy'] } } });
     const f = globalThis.fetch;
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => { if (init?.method === 'PATCH') sent.push(JSON.parse(String(init.body))); return (f as typeof fetch)(url, init); }));
-    open('/book/9780306406171');
+    open('/libro/9780306406171');
     await userEvent.click(await screen.findByRole('button', { name: /Edit/ }));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Fantasy' }));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Romantasy' }));
@@ -716,10 +716,10 @@ describe('app', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Publisher')).toHaveValue('Mio editore');
     expect(screen.getByLabelText(/^Year/)).toHaveValue('2019');
-    expect(screen.getByLabelText(/^Year/).closest('div')!.textContent).toContain('da catalogo');
+    expect(screen.getByLabelText(/^Year/).closest('div')!.textContent).toContain('from catalogue');
     expect(screen.getByLabelText(/^Authors/)).toHaveValue('Jane Austen');
     expect(screen.getByLabelText(/^ISBN/)).toHaveValue('9788893420938');
-    expect(screen.getByLabelText('Publisher').closest('div')!.textContent).not.toContain('da catalogo');
+    expect(screen.getByLabelText('Publisher').closest('div')!.textContent).not.toContain('from catalogue');
     expect(calls.some((c) => c.startsWith('POST'))).toBe(false);
   });
 
@@ -739,8 +739,8 @@ describe('app', () => {
     await userEvent.type(await screen.findByLabelText('Title (required)'), 'Zzz');
     const btn = screen.getByRole('button', { name: 'Search online for missing data' });
     await userEvent.click(btn);
-    expect(await screen.findByText('No answer from: SBN. Riprova tra poco.')).toBeInTheDocument();
-    expect(screen.queryByText(/Nessun risultato/)).not.toBeInTheDocument();
+    expect(await screen.findByText('No answer from: SBN. Try again shortly.')).toBeInTheDocument();
+    expect(screen.queryByText(/No results/)).not.toBeInTheDocument();
   });
 
   it('con risultati parziali la ricerca online li mostra e indica la fonte mancante', async () => {
@@ -757,7 +757,7 @@ describe('app', () => {
   it('nella scheda in modifica la ricerca online riempie i vuoti e prende i generi', async () => {
     const book = { isbn: '9780306406171', title: 'Persuasione', authors: [] as string[], publisher: 'Già qui', genres: [] as string[] };
     server({ 'GET /api/books': [book], 'GET /api/search?title=Persuasione&author=': { candidates: [CAND] }, 'GET /api/lookup/9788893420938': { genres: ['Narrativa'] } });
-    open('/book/9780306406171');
+    open('/libro/9780306406171');
     await userEvent.click(await screen.findByRole('button', { name: /Edit/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Search online for missing data' }));
     await userEvent.click(await screen.findByRole('button', { name: /Persuasione/ }));
@@ -830,13 +830,13 @@ describe('app', () => {
       const ok = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status });
       if (url === '/api/auth/status') return ok({ authenticated: true });
       if (url === '/api/books' && m === 'GET') return ok(BOOKS);
-      if (url === `/api/books/${NEW.isbn}`) return ok({ error: 'Non trovato' }, 404);
+      if (url === `/api/books/${NEW.isbn}`) return ok({ error: 'Not found' }, 404);
       if (url === `/api/lookup/${NEW.isbn}`) return ok(NEW);
       if (url === '/api/wishlist' && m === 'GET') return ok(wish);
       if (url === '/api/wishlist' && m === 'POST') { await new Promise((r) => setTimeout(r, 50)); wish = [NEW]; return ok({ status: 'saved', item: NEW }, 201); }
       if (url === `/api/wishlist/${NEW.isbn}` && m === 'DELETE') { wish = []; return ok({ ok: true }); }
       if (url === '/api/books' && m === 'POST') { wish = []; return ok({ status: 'saved', book: NEW }, 201); }
-      return ok({ error: 'Non trovato' }, 404);
+      return ok({ error: 'Not found' }, 404);
     }));
     open('/scansiona');
     const box = await screen.findByRole('textbox', { name: 'ISBN, title or author' });
@@ -852,21 +852,21 @@ describe('app', () => {
     expect(await screen.findByText('It is on your wishlist')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add to wishlist' })).not.toBeInTheDocument();
     // Gestione > Desideri: rimuovere
-    await userEvent.click(screen.getByRole('button', { name: 'Altro' }));
+    await userEvent.click(screen.getByRole('button', { name: 'More' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: /Wishlist/ }));
     expect(await screen.findByRole('heading', { name: 'Wishlist' })).toBeInTheDocument();
     expect((await screen.findAllByText('Dune')).length).toBeGreaterThan(0);
     expect(screen.getByText('Frank Herbert')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Remove Dune dai wishes' }));
-    expect(await screen.findByText(/Nessun wish/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Dune from your wishlist' }));
+    expect(await screen.findByText(/Your wishlist is empty/)).toBeInTheDocument();
     // spostare in libreria
     wish = [NEW];
     await userEvent.click(screen.getByRole('button', { name: 'Back' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Altro' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'More' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: /Wishlist/ }));
     const bought = await screen.findByRole('button', { name: 'I bought it' });
     await userEvent.dblClick(bought);
-    expect(await screen.findByText(/Nessun wish/)).toBeInTheDocument();
+    expect(await screen.findByText(/Your wishlist is empty/)).toBeInTheDocument();
     expect(calls.filter((c) => c === 'POST /api/books')).toHaveLength(1);
   });
 
@@ -880,16 +880,16 @@ describe('app', () => {
       const ok = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status });
       if (url === '/api/auth/status') return ok({ authenticated: true });
       if (url === '/api/books' && m === 'GET') return ok(BOOKS);
-      if (url === `/api/books/${NEW.isbn}`) return ok({ error: 'Non trovato' }, 404);
+      if (url === `/api/books/${NEW.isbn}`) return ok({ error: 'Not found' }, 404);
       if (url === `/api/lookup/${NEW.isbn}`) return ok(NEW);
       if (url === '/api/wishlist') return ok([]);
       if (url === '/api/books' && m === 'POST') return ok({ status: 'saved', book: NEW }, 201);
-      return ok({ error: 'Non trovato' }, 404);
+      return ok({ error: 'Not found' }, 404);
     }));
     open('/scansiona');
     const box = await screen.findByRole('textbox', { name: 'ISBN, title or author' });
     await userEvent.type(box, `${NEW.isbn}{Enter}`);
-    expect(await screen.findByText('Hai già un’altra edizione: Mansfield Park (ISBN 9780306406157)')).toBeInTheDocument();
+    expect(await screen.findByText('You already have another edition: Mansfield Park (ISBN 9780306406157)')).toBeInTheDocument();
     await userEvent.dblClick(screen.getByRole('button', { name: 'Add anyway' }));
     expect(await screen.findByText('Added to the library')).toBeInTheDocument();
     expect(calls.filter((c) => c === 'POST /api/books')).toHaveLength(1);
@@ -902,17 +902,17 @@ describe('app', () => {
       const ok = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status });
       if (url === '/api/auth/status') return ok({ authenticated: true });
       if (url === '/api/books') return ok(BOOKS);
-      if (url === '/api/books/9780804429573') return ok({ error: 'Non trovato' }, 404);
+      if (url === '/api/books/9780804429573') return ok({ error: 'Not found' }, 404);
       if (url === '/api/lookup/9780804429573') return ok(lookup);
       if (url === '/api/wishlist') return ok([]);
-      return ok({ error: 'Non trovato' }, 404);
+      return ok({ error: 'Not found' }, 404);
     }));
     open('/scansiona');
     const box = await screen.findByRole('textbox', { name: 'ISBN, title or author' });
     await userEvent.type(box, '9780804429573{Enter}');
     expect(await screen.findByRole('button', { name: 'Add to library' })).toBeInTheDocument();
     await new Promise((r) => setTimeout(r, 20));
-    expect(screen.queryByText(/altra edizione/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/another edition/)).not.toBeInTheDocument();
     lookup = { isbn: '9780804429573', title: 'Mansfield Park', authors: ['Jane Austen'], cover: null };
     await userEvent.clear(box);
     await userEvent.type(box, '9780804429573{Enter}');
@@ -931,10 +931,10 @@ describe('app', () => {
       if (url === '/api/auth/status') return ok({ authenticated: true });
       if (url === '/api/books') return ok(BOOKS);
       if (url === '/api/wishlist') return ok(wish);
-      return ok({ error: 'Non trovato' }, 404);
+      return ok({ error: 'Not found' }, 404);
     }));
-    open('/wishes');
-    const links = await screen.findAllByRole('link', { name: /su Amazon/ });
+    open('/desideri');
+    const links = await screen.findAllByRole('link', { name: /on Amazon/ });
     expect(links).toHaveLength(2);
     expect(links[0]).toHaveAttribute('href', 'https://www.amazon.it/s?k=9780804429573');
     expect(links[1]).toHaveAttribute('href', 'https://www.amazon.it/s?k=Book%20%26%20co%20A%20B');
@@ -961,7 +961,7 @@ describe('app', () => {
       if (url === '/api/auth/status') return ok({ authenticated: true });
       if (url === '/api/books') return ok(BOOKS);
       if (url === '/api/wishlist') return ok(list);
-      return ok({ error: 'Non trovato' }, 404);
+      return ok({ error: 'Not found' }, 404);
     }));
     afterEach(() => {
       Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
@@ -973,9 +973,9 @@ describe('app', () => {
       const share = vi.fn(async () => {});
       Object.defineProperty(navigator, 'share', { value: share, configurable: true });
       stub(wish);
-      open('/wishes');
+      open('/desideri');
       await userEvent.click(await screen.findByRole('button', { name: 'Share the list' }));
-      expect(share).toHaveBeenCalledWith({ title: 'Lista dei desideri', text: 'Dune — Frank Herbert (9780804429573)' });
+      expect(share).toHaveBeenCalledWith({ title: 'Wishlist', text: 'Dune — Frank Herbert (9780804429573)' });
     });
 
     it('senza navigator.share copia negli appunti e avvisa', async () => {
@@ -984,7 +984,7 @@ describe('app', () => {
       Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
       Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
       stub(wish);
-      open('/wishes');
+      open('/desideri');
       await userEvent.click(await screen.findByRole('button', { name: 'Share the list' }));
       expect(writeText).toHaveBeenCalledWith('Dune — Frank Herbert (9780804429573)');
       expect(await screen.findByText('Copied')).toBeInTheDocument();
@@ -992,14 +992,14 @@ describe('app', () => {
 
     it('con la lista vuota il pulsante è disattivato', async () => {
       stub([]);
-      open('/wishes');
+      open('/desideri');
       expect(await screen.findByRole('button', { name: 'Share the list' })).toBeDisabled();
     });
   });
 
   describe('condividi un libro', () => {
     const rated = { ...BOOKS[1], rating: 4, notes: 'segreto personale', isbn: '9780306406164' };
-    const text = 'Narnia — C. S. Lewis\nVoto: 4/5\nhttps://www.amazon.it/s?k=9780306406164';
+    const text = 'Narnia — C. S. Lewis\nRating: 4/5\nhttps://www.amazon.it/s?k=9780306406164';
     afterEach(() => {
       Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
       Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
@@ -1010,7 +1010,7 @@ describe('app', () => {
       const share = vi.fn(async () => {});
       Object.defineProperty(navigator, 'share', { value: share, configurable: true });
       server({ 'GET /api/books': [BOOKS[0], rated] });
-      open('/book/9780306406164');
+      open('/libro/9780306406164');
       const btn = await screen.findByRole('button', { name: 'Share' });
       expect(btn.className).toContain('min-h-11');
       expect(btn.querySelector('svg')).not.toBeNull();
@@ -1027,7 +1027,7 @@ describe('app', () => {
       Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
       Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
       server();
-      open('/book/9780306406157');
+      open('/libro/9780306406157');
       await userEvent.click(await screen.findByRole('button', { name: 'Share' }));
       expect(writeText).toHaveBeenCalledWith('Mansfield Park — Jane Austen\nhttps://www.amazon.it/s?k=9780306406157');
       expect(await screen.findByText('Copied')).toBeInTheDocument();
@@ -1044,13 +1044,13 @@ describe('app', () => {
       if (i?.method === 'POST') { await gate; return new Response(JSON.stringify({ book }), { status: 200 }); }
       return base(u, i);
     }));
-    open('/book/9788817152754');
+    open('/libro/9788817152754');
     const btn = await screen.findByRole('button', { name: 'Look up the data again' });
     await userEvent.click(btn);
     const busy = await screen.findByRole('button', { name: 'Searching…' });
     expect(busy).toBeDisabled();
     release();
-    const msg = await screen.findByText(/Nessuna fonte ha questo ISBN/);
+    const msg = await screen.findByText(/No source has this ISBN/);
     expect(msg).toHaveAttribute('role', 'alert');
     expect(screen.getByRole('button', { name: 'Look up the data again' })).toBeEnabled();
   });
@@ -1062,15 +1062,15 @@ describe('app', () => {
     const base = globalThis.fetch as unknown as (u: string, i?: RequestInit) => Promise<Response>;
     let sources: Record<string, string> = { openlibrary: 'error', sbn: 'notfound' };
     vi.stubGlobal('fetch', vi.fn(async (u: string, i?: RequestInit) => (i?.method === 'POST' ? new Response(JSON.stringify({ book, sources }), { status: 200 }) : base(u, i))));
-    open('/book/9788817152754');
+    open('/libro/9788817152754');
     await userEvent.click(await screen.findByRole('button', { name: 'Look up the data again' }));
-    expect((await screen.findByRole('alert')).textContent).toMatch(/Open Library non ha risposto.*cercali online per titolo/);
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Open Library did not answer.*search for them online by title/);
     sources = { openlibrary: 'error', sbn: 'error' };
     await userEvent.click(screen.getByRole('button', { name: 'Look up the data again' }));
-    await screen.findByText(/Nessuna fonte ha risposto/);
+    await screen.findByText(/No source answered/);
     sources = { openlibrary: 'notfound', sbn: 'notfound' };
     await userEvent.click(screen.getByRole('button', { name: 'Look up the data again' }));
-    await screen.findByText(/Nessuna fonte ha questo ISBN/);
+    await screen.findByText(/No source has this ISBN/);
   });
 });
 
@@ -1089,9 +1089,9 @@ describe('scorrimento a lettere', () => {
     window.scrollTo = scroll as unknown as typeof window.scrollTo;
     open('/libreria');
     await screen.findByText('A book');
-    await sortBy('Aggiunti di recente');
+    await sortBy('Recently added');
     expect(screen.queryByTestId('letter-rail')).not.toBeInTheDocument(); // «recenti», un solo mese
-    await sortBy('Autore A→Z');
+    await sortBy('Author A→Z');
     const rail = await screen.findByTestId('letter-rail');
     expect(screen.queryByTestId('letter-bubble')).not.toBeInTheDocument();
     fireEvent.pointerDown(rail, { clientY: 0, pointerId: 1 });
@@ -1113,13 +1113,13 @@ describe('scorrimento a lettere', () => {
     window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
     open('/libreria');
     await screen.findByText('A book');
-    await sortBy('Titolo A→Z');
+    await sortBy('Title A→Z');
     const rail = await screen.findByTestId('letter-rail');
     expect(rail).toHaveAttribute('aria-valuetext', 'A');
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search the library' }), 'z book');
     expect(screen.queryByTestId('letter-rail')).not.toBeInTheDocument();
     await userEvent.clear(screen.getByRole('searchbox', { name: 'Search the library' }));
-    await sortBy('Voto');
+    await sortBy('Rating');
     expect(screen.queryByTestId('letter-rail')).not.toBeInTheDocument();
   });
 
@@ -1143,7 +1143,7 @@ describe('scorrimento a lettere', () => {
     expect(screen.queryByText('Mansfield Park')).not.toBeInTheDocument();
     expect(screen.getByText('Emma')).toBeInTheDocument();
     expect([...container.querySelectorAll('*')].filter((el) => /overflow-x-(auto|scroll)/.test(el.getAttribute('class') || ''))).toHaveLength(0);
-    await userEvent.click(screen.getByRole('button', { name: 'Remove il filtro Author Jane Austen' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove filter Author Jane Austen' }));
     await userEvent.click(screen.getByRole('button', { name: /^All/ }));
     expect(screen.getByText('Dune')).toBeInTheDocument();
     expect(screen.queryByTestId('filter-dot')).not.toBeInTheDocument();
@@ -1156,11 +1156,11 @@ describe('scorrimento a lettere', () => {
       { isbn: '9780306406164', title: 'Emma', authors: ['Jane Austen'], cover: 'b.jpg' },
       { isbn: '9780306406171', title: 'Dune', authors: ['Herbert'], cover: 'c.jpg' },
     ] });
-    open('/book/9780306406157');
-    await userEvent.click(await screen.findByRole('button', { name: 'Mostra i books di Jane Austen' }));
+    open('/libro/9780306406157');
+    await userEvent.click(await screen.findByRole('button', { name: 'Show books by Jane Austen' }));
     expect(await screen.findByText('Emma')).toBeInTheDocument();
     expect(screen.queryByText('Dune')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Remove il filtro Author Jane Austen' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove filter Author Jane Austen' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('link', { name: 'Back to the Library' }));
     expect(await screen.findByText('Dune')).toBeInTheDocument();
     expect(screen.queryByTestId('active-filters')).not.toBeInTheDocument();
@@ -1170,7 +1170,7 @@ describe('scorrimento a lettere', () => {
 describe('completa i dati mancanti', () => {
   const inc = (n: number): Book => ({ isbn: `97803064${String(n).padStart(5, '0')}`, title: '', authors: [], genres: [], cover: null, lookup: 'failed' });
   const menu = async () => {
-    await userEvent.click(await screen.findByRole('button', { name: 'Altro' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'More' }));
     return screen.findByRole('menuitem', { name: /Complete missing data/ });
   };
   beforeEach(() => { pacing.ms = 30; window.innerWidth = 360; });
@@ -1200,11 +1200,11 @@ describe('completa i dati mancanti', () => {
     const item = await menu();
     expect(item.textContent).toContain('3');
     await userEvent.click(item);
-    expect(await screen.findByText(/3 books are dati o copertina mancanti/)).toBeInTheDocument();
+    expect(await screen.findByText(/3 books are missing data or a cover/)).toBeInTheDocument();
     const start = screen.getByRole('button', { name: 'Start' });
     expect(start.className).toContain('min-h-11');
     await userEvent.click(start);
-    await screen.findByText('Finito: 3 books elaborati');
+    await screen.findByText('Done: 3 books processed');
     expect(screen.getByText('Completed: 1')).toBeInTheDocument();
     expect(screen.getByText('Still incomplete: 2')).toBeInTheDocument();
     expect(screen.getByText('Source not reached: 2')).toBeInTheDocument();
@@ -1227,7 +1227,7 @@ describe('completa i dati mancanti', () => {
     const stop = await screen.findByRole('button', { name: 'Stop' });
     expect(stop.className).toContain('min-h-11');
     await userEvent.click(stop);
-    await screen.findByText('Fermato dopo 1 di 3');
+    await screen.findByText('Stopped after 1 of 3');
     await new Promise((r) => setTimeout(r, 400));
     expect(calls.filter((c) => c.startsWith('POST'))).toHaveLength(1);
     expect(screen.getByText('Still incomplete: 1')).toBeInTheDocument();
@@ -1252,7 +1252,7 @@ describe('completa i dati mancanti', () => {
     expect(pick).toHaveTextContent('2');
     await userEvent.click(pick);
     expect(titles()).toHaveLength(2);
-    const chip = screen.getByRole('button', { name: /^Remove il filtro Location Salotto/ });
+    const chip = screen.getByRole('button', { name: /^Remove filter Location Salotto/ });
     await userEvent.click(chip);
     expect(titles()).toHaveLength(3);
   });
@@ -1264,7 +1264,7 @@ describe('completa i dati mancanti', () => {
     const sent: unknown[] = [];
     const f = globalThis.fetch;
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => { if (init?.method === 'PATCH') sent.push(JSON.parse(String(init.body))); return (f as typeof fetch)(url, init); }));
-    open('/book/9780306406171');
+    open('/libro/9780306406171');
     expect(await screen.findByText('Studio')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /Edit/ }));
     const input = screen.getByLabelText('Location');
@@ -1283,12 +1283,12 @@ describe('completa i dati mancanti', () => {
       { isbn: '9780306406164', title: 'Caspian', authors: ['Lewis'], series: ' narnia ', cover: 'b.jpg' },
       { isbn: '9780306406171', title: 'Dune', authors: ['Herbert'], series: 'Arrakis', cover: 'c.jpg' },
     ] });
-    open('/book/9780306406157');
-    expect(await screen.findByText('Series: 2 books, 1 letti')).toBeInTheDocument();
+    open('/libro/9780306406157');
+    expect(await screen.findByText('Series: 2 books, 1 read')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'View the series' }));
     expect(await screen.findByText('Caspian')).toBeInTheDocument();
     expect(screen.queryByText('Dune')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Remove il filtro Series Narnia' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove filter Series Narnia' })).toBeInTheDocument();
   });
 
   it('la scheda mostra «Mancano: 3» con i numeri 1, 2 e 4 e il numero si salva dalla modifica', async () => {
@@ -1302,7 +1302,7 @@ describe('completa i dati mancanti', () => {
     const sent: unknown[] = [];
     const f = globalThis.fetch;
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => { if (init?.method === 'PATCH') sent.push(JSON.parse(String(init.body))); return (f as typeof fetch)(url, init); }));
-    open('/book/9780306406157');
+    open('/libro/9780306406157');
     expect(await screen.findByText('Missing: 3')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /Edit/ }));
     const input = screen.getByLabelText('Number in series');
@@ -1325,15 +1325,15 @@ describe('completa i dati mancanti', () => {
       { isbn: '9780306406164', title: 'Due', authors: ['A'], series: 'Narnia', seriesNo: 2, cover: 'b.jpg' },
       { isbn: '9780306406171', title: 'Senza', authors: ['A'], series: 'Narnia', cover: 'c.jpg' },
     ] });
-    open('/book/9780306406157');
-    await screen.findByText('Series: 3 books, 0 letti');
-    expect(screen.queryByText(/Mancano/)).not.toBeInTheDocument();
+    open('/libro/9780306406157');
+    await screen.findByText('Series: 3 books, 0 read');
+    expect(screen.queryByText(/Missing:/)).not.toBeInTheDocument();
   });
 
   it('il campo numero compare solo se il libro ha una collana', async () => {
     window.innerWidth = 360;
     server({ 'GET /api/books': [{ isbn: '9780306406157', title: 'Uno', authors: ['A'], cover: 'a.jpg' }] });
-    open('/book/9780306406157');
+    open('/libro/9780306406157');
     await userEvent.click(await screen.findByRole('button', { name: /Edit/ }));
     expect(screen.queryByLabelText('Number in series')).not.toBeInTheDocument();
     await userEvent.type(screen.getByLabelText('Series'), 'Saga');
@@ -1347,7 +1347,7 @@ describe('completa i dati mancanti', () => {
       { isbn: '9780306406164', title: 'Primo', authors: ['Z'], series: 'Narnia', seriesNo: 1, cover: 'b.jpg' },
       { isbn: '9780306406171', title: 'Senza', authors: ['B'], series: 'Narnia', cover: 'c.jpg' },
     ] });
-    open('/book/9780306406157');
+    open('/libro/9780306406157');
     await userEvent.click(await screen.findByRole('button', { name: 'View the series' }));
     await screen.findByText('Primo');
     const order = screen.getAllByText(/^(Primo|Terzo|Senza)$/).map((e) => e.textContent);
@@ -1360,8 +1360,8 @@ describe('completa i dati mancanti', () => {
       { isbn: '9780306406157', title: 'Il leone', authors: ['Lewis'], series: 'Narnia', cover: 'a.jpg' },
       { isbn: '9780306406171', title: 'Dune', authors: ['Herbert'], series: 'Arrakis', cover: 'c.jpg' },
     ] });
-    open('/book/9780306406157');
-    await screen.findByRole('button', { name: 'Mostra i books di Lewis' });
+    open('/libro/9780306406157');
+    await screen.findByRole('button', { name: 'Show books by Lewis' });
     expect(screen.queryByRole('button', { name: 'View the series' })).not.toBeInTheDocument();
   });
 });
@@ -1390,7 +1390,7 @@ describe('ordine che resta dopo il ricarico', () => {
     const first = open('/libreria');
     await screen.findByText('Zeta');
     expect(await pressed()).toEqual(['Author A→Z']);
-    await pick('Titolo A→Z');
+    await pick('Title A→Z');
     first.unmount();
     open('/libreria');
     await screen.findByText('Zeta');
