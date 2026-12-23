@@ -28,7 +28,7 @@ export function LetterRail({ groups, letters, onJump }: { groups: RailGroup[]; l
   return (
     <>
       <div
-        role="slider" tabIndex={0} aria-orientation="vertical" aria-label="Scorri per lettera"
+        role="slider" tabIndex={0} aria-orientation="vertical" aria-label="Scroll by letter"
         aria-valuemin={0} aria-valuemax={groups.length - 1} aria-valuenow={Math.max(active, 0)} aria-valuetext={current?.label ?? groups[0].label}
         data-testid="letter-rail"
         style={{ touchAction: 'none' }}

@@ -1,7 +1,7 @@
 {
   "name": "library",
   "private": true,
-  "description": "Scansiona gli ISBN e tieni la tua libreria virtuale",
+  "description": "Scan ISBNs and keep your virtual library",
   "engines": { "node": ">=22" },
   "scripts": { "start": "node server.js", "test": "node --test test/*.test.js" }
 }

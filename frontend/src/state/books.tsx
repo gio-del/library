@@ -48,6 +48,6 @@ export function BooksProvider({ children }: { children: ReactNode }) {
 
 export function useBooks(): BooksValue {
   const v = useContext(Ctx);
-  if (!v) throw new Error('BooksProvider mancante');
+  if (!v) throw new Error('Missing BooksProvider');
   return v;
 }

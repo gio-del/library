@@ -25,15 +25,15 @@ export function Notes() {
     const t = latest.current;
     if (t === saved.current) return;
     busy.current = true;
-    say('Salvataggio…');
+    say('Saving…');
     try {
       const r = await api<NotesRes>('PUT', '/api/notes', { text: t, rev: rev.current });
       rev.current = r.rev;
       saved.current = t;
       setHistory(r.history);
-      say(r.overwritten ? 'Salvato. Un altro dispositivo aveva modificato le note: la sua versione è in «Versioni precedenti».' : 'Salvato', !!r.overwritten);
+      say(r.overwritten ? 'Saved. Another device had changed the notes: its version is in «Previous versions».' : 'Saved', !!r.overwritten);
       if (latest.current !== t) timer.current = setTimeout(save, 300);
-    } catch (e) { say(`Non salvato: ${(e as Error).message}`, true); timer.current = setTimeout(save, 5000); }
+    } catch (e) { say(`Not saved: ${(e as Error).message}`, true); timer.current = setTimeout(save, 5000); }
     busy.current = false;
   }
   const saveRef = useRef(save);
@@ -58,18 +58,18 @@ export function Notes() {
 
   return (
     <section>
-      <label htmlFor="notes-text" className="mb-1 block text-sm font-medium text-title">Libri da leggere o da acquistare</label>
-      <Textarea id="notes-text" rows={14} className="min-h-[50dvh]" maxLength={100000} placeholder="Scrivi qui…" disabled={!ready} value={text} onChange={(e) => change(e.target.value)} onBlur={() => void save()} />
+      <label htmlFor="notes-text" className="mb-1 block text-sm font-medium text-title">Books to read or buy</label>
+      <Textarea id="notes-text" rows={14} className="min-h-[50dvh]" maxLength={100000} placeholder="Write here…" disabled={!ready} value={text} onChange={(e) => change(e.target.value)} onBlur={() => void save()} />
       <Msg text={msg} error={err} />
       {history.length > 0 && (
         <details>
-          <summary className="flex min-h-11 cursor-pointer items-center text-title">Versioni precedenti</summary>
+          <summary className="flex min-h-11 cursor-pointer items-center text-title">Previous versions</summary>
           <ul className="list-none p-0">
             {history.map((h, i) => (
               <li key={i} className="my-2.5 rounded-xl bg-paper p-3 shadow-sm">
-                <p className="text-sm text-muted">{h.updated ? new Date(h.updated).toLocaleString('it-IT') : ''}</p>
+                <p className="text-sm text-muted">{h.updated ? new Date(h.updated).toLocaleString('en-GB') : ''}</p>
                 <p className="whitespace-pre-wrap">{h.text}</p>
-                <Button variant="ghost" onClick={() => { change(h.text); void save(); }}>Usa questa versione</Button>
+                <Button variant="ghost" onClick={() => { change(h.text); void save(); }}>Use this version</Button>
               </li>
             ))}
           </ul>

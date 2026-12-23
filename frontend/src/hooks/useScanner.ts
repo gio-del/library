@@ -30,12 +30,12 @@ export function useScanner(onCode: (isbn: string) => void, onError: (msg: string
   }, []);
 
   const open = useCallback(async () => {
-    if (!navigator.mediaDevices) { err.current('Questo browser non usa la fotocamera: scrivi l’ISBN a mano.'); return; }
+    if (!navigator.mediaDevices) { err.current('This browser cannot use the camera: type the ISBN by hand.'); return; }
     let detector: Detector;
-    try { detector = await makeDetector(); } catch { err.current('Lettore dei codici a barre non disponibile: scrivi l’ISBN a mano.'); return; }
+    try { detector = await makeDetector(); } catch { err.current('Barcode reader not available: type the ISBN by hand.'); return; }
     try {
       stream.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } });
-    } catch { err.current('Fotocamera non disponibile: scrivi l’ISBN a mano.'); return; }
+    } catch { err.current('Camera not available: type the ISBN by hand.'); return; }
     try {
       const [track] = stream.current.getVideoTracks();
       await track.applyConstraints({ advanced: [{ focusMode: 'continuous' } as MediaTrackConstraintSet] });

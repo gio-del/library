@@ -20,17 +20,17 @@ describe('isbn', () => {
 
 describe('books', () => {
   it('«Altro», «Senza genere» e libri senza generi sono «Da classificare»', () => {
-    expect(bookGenres(b({ genres: ['Senza genere'] }))).toEqual(['Da classificare']);
-    expect(bookGenres(b({ genres: ['Altro'] }))).toEqual(['Da classificare']);
+    expect(bookGenres(b({ genres: ['Senza genere'] }))).toEqual(['Unclassified']);
+    expect(bookGenres(b({ genres: ['Altro'] }))).toEqual(['Unclassified']);
     expect(bookGenres(b({ genres: ['Altro', 'Fantasy'] }))).toEqual(['Fantasy']);
-    expect(bookGenres(b({}))).toEqual(['Da classificare']);
-    expect(bookGenres(b({ genres: ['Saggio'] }))).toEqual(['Saggio']);
+    expect(bookGenres(b({}))).toEqual(['Unclassified']);
+    expect(bookGenres(b({ genres: ['Non-fiction'] }))).toEqual(['Non-fiction']);
   });
   it('filtra per stato e genere e conta i generi sul filtro attivo', () => {
     const list = [b({ isbn: '1', genres: ['Narrativa'], read: true }), b({ isbn: '2', genres: ['Narrativa'] }), b({ isbn: '3', genres: ['Saggio'] })];
-    expect(filterBooks(list, 'toread', 'Narrativa').map((x) => x.isbn)).toEqual(['2']);
-    expect(genreCounts(list, 'toread', '')).toEqual([['Narrativa', 1], ['Saggio', 1]]);
-    expect(genreCounts(list, 'read', 'Saggio')).toEqual([['Narrativa', 1], ['Saggio', 0]]);
+    expect(filterBooks(list, 'toread', 'Fiction').map((x) => x.isbn)).toEqual(['2']);
+    expect(genreCounts(list, 'toread', '')).toEqual([['Fiction', 1], ['Non-fiction', 1]]);
+    expect(genreCounts(list, 'read', 'Non-fiction')).toEqual([['Fiction', 1], ['Non-fiction', 0]]);
   });
   it('conta lingue ed editori senza distinguere maiuscole, spazi o accenti e ignora i vuoti', () => {
     const list = [b({ isbn: '1', language: 'Italiano', publisher: 'Einaudi', read: true }), b({ isbn: '2', language: ' italiano ', publisher: 'einaudi' }), b({ isbn: '3', language: 'English', publisher: 'Pen\u00e9' }), b({ isbn: '4', language: '  ', publisher: 'Pene' }), b({ isbn: '5' })];
@@ -188,7 +188,7 @@ describe('sameWork / findOtherEdition', () => {
     expect(sameWork(b({ title: 'Perché?', authors: ['X'] }), b({ title: 'PERCHE', authors: ['x'] }))).toBe(true);
   });
   it('autori diversi, mancanti o titolo vuoto: no', () => {
-    expect(sameWork(a, b({ title: 'Il nome della rosa', authors: ['Altro Autore'] }))).toBe(false);
+    expect(sameWork(a, b({ title: 'Il nome della rosa', authors: ['Altro Author'] }))).toBe(false);
     expect(sameWork(b({ title: 'T', authors: [] }), b({ title: 'T', authors: [] }))).toBe(false);
     expect(sameWork(b({ title: '', authors: ['A'] }), b({ title: '', authors: ['A'] }))).toBe(false);
   });

@@ -35,23 +35,23 @@ describe.each([360, 390])('Annulla «Togli» dai desideri a %i px', (w) => {
   it('togli, annulla (doppio tocco: una sola richiesta) e il desiderio torna al suo posto', async () => {
     const calls = server();
     open();
-    await userEvent.click(await screen.findByRole('button', { name: 'Togli Narnia dai desideri' }));
-    await screen.findByText('Tolto dai desideri');
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove Narnia dai wishes' }));
+    await screen.findByText('Removed from your wishlist');
     expect(titles()).toEqual(['Dune', 'Emma']);
-    const undo = screen.getByRole('button', { name: 'Annulla' });
+    const undo = screen.getByRole('button', { name: 'Cancel' });
     expect(undo.className).toContain('min-h-11');
     await userEvent.dblClick(undo);
-    await screen.findByText('Desiderio rimesso');
+    await screen.findByText('Wish restored');
     expect(calls.filter((c) => c === 'POST /api/wishlist/restore')).toHaveLength(1);
     expect(titles()).toEqual(['Dune', 'Narnia', 'Emma']);
-    expect(screen.queryByRole('button', { name: 'Annulla' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
   });
 
   it('senza Annulla il desiderio resta tolto', async () => {
     const calls = server();
     open();
-    await userEvent.click(await screen.findByRole('button', { name: 'Togli Narnia dai desideri' }));
-    await screen.findByText('Tolto dai desideri');
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove Narnia dai wishes' }));
+    await screen.findByText('Removed from your wishlist');
     expect(titles()).toEqual(['Dune', 'Emma']);
     expect(calls).not.toContain('POST /api/wishlist/restore');
   });
@@ -59,9 +59,9 @@ describe.each([360, 390])('Annulla «Togli» dai desideri a %i px', (w) => {
   it('ripristino scaduto: mostra l’errore e la lista non cambia', async () => {
     server({ status: 404, body: { error: 'Niente da ripristinare' } });
     open();
-    await userEvent.click(await screen.findByRole('button', { name: 'Togli Narnia dai desideri' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Annulla' }));
-    await screen.findByText('Niente da ripristinare');
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove Narnia dai wishes' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    await screen.findByText('Nothing to restore');
     expect(titles()).toEqual(['Dune', 'Emma']);
   });
 });

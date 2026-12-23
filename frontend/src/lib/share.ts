@@ -6,6 +6,6 @@ export async function shareText(title: string, text: string, toast: (t: string, 
   }
   try {
     await navigator.clipboard.writeText(text);
-    toast('Copiato');
+    toast('Copied');
   } catch { toast(failed, true); }
 }

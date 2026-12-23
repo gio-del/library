@@ -7,7 +7,7 @@ export interface CoverRead {
   confidence: Record<string, number>;
 }
 
-export const READ_LABELS: Record<string, string> = { title: 'Titolo', authors: 'Autori', publisher: 'Editore', language: 'Lingua' };
+export const READ_LABELS: Record<string, string> = { title: 'Title', authors: 'Authors', publisher: 'Publisher', language: 'Language' };
 
 // Fills only the empty form fields; returns the filled keys.
 export function fillFromRead(form: Record<string, string>, read: CoverRead): { form: Record<string, string>; filled: string[] } {

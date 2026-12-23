@@ -56,27 +56,27 @@ export function OnlineSearch({ title, author, onPick, className }: { title: stri
   const missing = failed.map((f) => SOURCES[f] || f).join(', ');
   return (
     <>
-      <Button variant="ghost" className={className} disabled={busy || !title.trim()} onClick={() => void search()}><Search aria-hidden className="size-5" />Cerca online i dati mancanti</Button>
-      <Sheet open={open} onOpenChange={setOpen} title="Risultati online">
-        {busy && <Msg text="Cerco…" />}
+      <Button variant="ghost" className={className} disabled={busy || !title.trim()} onClick={() => void search()}><Search aria-hidden className="size-5" />Search online for missing data</Button>
+      <Sheet open={open} onOpenChange={setOpen} title="Online results">
+        {busy && <Msg text="Searching…" />}
         {err && <Msg error text={err} />}
         {found && !found.length && (failed.length
-          ? <Msg error text={`Non ha risposto: ${missing}. Riprova tra poco.`} />
-          : <Msg text="Nessun risultato: i dati restano vuoti." />)}
+          ? <Msg error text={`No answer from: ${missing}. Try again shortly.`} />
+          : <Msg text="No results: the data stays empty." />)}
         {found && found.length > 0 && (
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
             {found.map((c, i) => (
               <li key={`${c.isbn}${i}`}>
                 <button type="button" onClick={() => choose(c)} className="block min-h-11 w-full rounded-xl bg-lilac-soft px-3 py-2 text-left text-title">
                   <span className="block font-semibold [overflow-wrap:anywhere]">{c.title}</span>
-                  <span className="block text-sm [overflow-wrap:anywhere]">{[c.authors.join(', '), c.publisher, c.year].filter(Boolean).join(' · ') || 'Dati non disponibili'}</span>
+                  <span className="block text-sm [overflow-wrap:anywhere]">{[c.authors.join(', '), c.publisher, c.year].filter(Boolean).join(' · ') || 'No data available'}</span>
                   <span className="block text-xs text-muted">{SOURCES[c.source] || c.source}{c.isbn ? ` · ISBN ${c.isbn}` : ''}</span>
                 </button>
               </li>
             ))}
           </ul>
         )}
-        {found && found.length > 0 && failed.length > 0 && <p className="mt-2 mb-0 text-xs text-muted">Non ha risposto: {missing}.</p>}
+        {found && found.length > 0 && failed.length > 0 && <p className="mt-2 mb-0 text-xs text-muted">No answer from: {missing}.</p>}
       </Sheet>
     </>
   );

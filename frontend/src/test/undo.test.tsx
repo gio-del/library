@@ -27,14 +27,14 @@ afterEach(() => vi.unstubAllGlobals());
 describe('Annulla l’eliminazione', () => {
   it('scheda libro: il toast ha «Annulla» e il libro torna in elenco', async () => {
     const calls = server();
-    open(`/libro/${A.isbn}`);
-    await userEvent.click(await screen.findByRole('button', { name: 'Elimina' }));
-    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Elimina' }));
-    await screen.findByText('Libro eliminato');
+    open(`/book/${A.isbn}`);
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete' }));
+    await screen.findByText('Book deleted');
     expect(screen.queryByRole('link', { name: /Mansfield/ })).toBeNull();
-    const undo = await screen.findByRole('button', { name: 'Annulla' });
+    const undo = await screen.findByRole('button', { name: 'Cancel' });
     await userEvent.click(undo);
-    await screen.findByText('Libro ripristinato');
+    await screen.findByText('Book restored');
     expect(calls.filter((c) => c === 'POST /api/books/restore')).toHaveLength(1);
     expect(await screen.findByRole('link', { name: /Mansfield/ })).toBeInTheDocument();
   });
@@ -42,28 +42,28 @@ describe('Annulla l’eliminazione', () => {
   it('selezione multipla: un solo «Annulla» rimette tutti', async () => {
     const calls = server({ status: 200, body: { books: [A, B], skipped: [] } });
     open('/libreria');
-    await userEvent.click(await screen.findByRole('button', { name: 'Seleziona' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Seleziona tutti i visibili' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Elimina' }));
-    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Elimina' }));
-    await screen.findByText('Eliminati 2 libri.');
+    await userEvent.click(await screen.findByRole('button', { name: 'Select' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Select all shown' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete' }));
+    await screen.findByText('Eliminati 2 books.');
     expect(screen.queryByRole('link', { name: /Narnia/ })).toBeNull();
-    const undo = screen.getByRole('button', { name: 'Annulla' });
+    const undo = screen.getByRole('button', { name: 'Cancel' });
     await userEvent.click(undo);
-    await screen.findByText('Ripristinati 2 libri.');
+    await screen.findByText('Ripristinati 2 books.');
     expect(calls.filter((c) => c === 'POST /api/books/restore')).toHaveLength(1);
     expect(await screen.findByRole('link', { name: /Narnia/ })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Annulla' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
   });
 
   it('ripristino tardivo: mostra l’errore del server', async () => {
     server({ status: 404, body: { error: 'Niente da ripristinare' } });
     open('/libreria');
-    await userEvent.click(await screen.findByRole('button', { name: 'Seleziona' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Seleziona tutti i visibili' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Elimina' }));
-    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Elimina' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Annulla' }));
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Niente da ripristinare'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Select' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Select all shown' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Nothing to restore'));
   });
 });

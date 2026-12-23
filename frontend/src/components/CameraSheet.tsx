@@ -17,7 +17,7 @@ function Body({ onPhoto, onClose }: { onPhoto(b: Blob): void; onClose(): void })
   useEffect(() => {
     let dead = false;
     (async () => {
-      if (!navigator.mediaDevices?.getUserMedia) { setMsg('Questo browser non può usare la fotocamera: scegli la foto dalla galleria.'); setState('error'); return; }
+      if (!navigator.mediaDevices?.getUserMedia) { setMsg('This browser cannot use the camera: choose the photo from the gallery.'); setState('error'); return; }
       try {
         const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } });
         if (dead) { s.getTracks().forEach((t) => t.stop()); return; }
@@ -26,7 +26,7 @@ function Body({ onPhoto, onClose }: { onPhoto(b: Blob): void; onClose(): void })
       } catch (e) {
         if (dead) return;
         const denied = (e as DOMException).name === 'NotAllowedError' || (e as DOMException).name === 'SecurityError';
-        setMsg(denied ? 'Permesso alla fotocamera negato: abilitalo nelle impostazioni del browser, oppure scegli la foto dalla galleria.' : 'Fotocamera non disponibile: scegli la foto dalla galleria.');
+        setMsg(denied ? 'Camera permission denied: enable it in the browser settings, or choose the photo from the gallery.' : 'Camera not available: choose the photo from the gallery.');
         setState('error');
       }
     })();
@@ -67,27 +67,27 @@ function Body({ onPhoto, onClose }: { onPhoto(b: Blob): void; onClose(): void })
       stream.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } });
       shooting.current = false;
       setState('live');
-    } catch { setMsg('Fotocamera non disponibile: scegli la foto dalla galleria.'); setState('error'); }
+    } catch { setMsg('Camera not available: choose the photo from the gallery.'); setState('error'); }
   }
 
   if (state === 'error') {
     return (
       <div className="flex flex-col gap-3 py-3">
         <p role="alert" className="m-0 text-danger">{msg}</p>
-        <Button variant="ghost" onClick={onClose}>Chiudi</Button>
+        <Button variant="ghost" onClick={onClose}>Close</Button>
       </div>
     );
   }
   return (
     <div className="flex flex-col gap-3 py-3">
-      {state === 'wait' && <p className="m-0 text-muted">Accendo la fotocamera…</p>}
-      <video ref={videoRef} playsInline muted aria-label="Anteprima della fotocamera" className={state === 'live' ? 'max-h-[50dvh] w-full rounded-lg bg-scrim' : 'hidden'} />
-      <canvas ref={canvasRef} aria-label="Foto scattata" className={state === 'shot' ? 'max-h-[50dvh] w-full rounded-lg object-contain' : 'hidden'} />
-      {state === 'live' && <Button onClick={shoot}>Scatta</Button>}
+      {state === 'wait' && <p className="m-0 text-muted">Starting the camera…</p>}
+      <video ref={videoRef} playsInline muted aria-label="Camera preview" className={state === 'live' ? 'max-h-[50dvh] w-full rounded-lg bg-scrim' : 'hidden'} />
+      <canvas ref={canvasRef} aria-label="Taken photo" className={state === 'shot' ? 'max-h-[50dvh] w-full rounded-lg object-contain' : 'hidden'} />
+      {state === 'live' && <Button onClick={shoot}>Take</Button>}
       {state === 'shot' && (
         <div className="flex gap-2">
-          <Button variant="ghost" className="flex-1" onClick={() => void retake()}>Rifai</Button>
-          <Button className="flex-1" onClick={use}>Usa questa foto</Button>
+          <Button variant="ghost" className="flex-1" onClick={() => void retake()}>Retake</Button>
+          <Button className="flex-1" onClick={use}>Use this photo</Button>
         </div>
       )}
     </div>
@@ -96,7 +96,7 @@ function Body({ onPhoto, onClose }: { onPhoto(b: Blob): void; onClose(): void })
 
 export function CameraSheet({ open, onOpenChange, onPhoto }: { open: boolean; onOpenChange(o: boolean): void; onPhoto(b: Blob): void }) {
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title="Scatta la copertina">
+    <Sheet open={open} onOpenChange={onOpenChange} title="Photograph the cover">
       <Body onPhoto={onPhoto} onClose={() => onOpenChange(false)} />
     </Sheet>
   );

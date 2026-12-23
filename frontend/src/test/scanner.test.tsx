@@ -71,14 +71,14 @@ describe('Scansiona senza BarcodeDetector (Safari iOS)', () => {
     const calls = server();
     const t = camera();
     open();
-    await userEvent.dblClick(await screen.findByRole('button', { name: 'Apri la fotocamera' }));
-    expect(await screen.findByRole('button', { name: 'Chiudi la fotocamera' })).toBeInTheDocument();
+    await userEvent.dblClick(await screen.findByRole('button', { name: 'Open the camera' }));
+    expect(await screen.findByRole('button', { name: 'Close the camera' })).toBeInTheDocument();
     await screen.findByText('Mansfield Park');
     await waitFor(() => expect(detect.mock.calls.length).toBeGreaterThan(2), { timeout: 2000 });
     expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledTimes(1);
     expect(calls.filter((c) => c === `GET /api/books/${ISBN}`)).toHaveLength(1);
     expect(screen.queryByText(/non legge i codici/)).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Chiudi la fotocamera' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Close the camera' }));
     expect(t.stop).toHaveBeenCalled();
   });
 
@@ -88,7 +88,7 @@ describe('Scansiona senza BarcodeDetector (Safari iOS)', () => {
     const native = vi.fn(async () => [{ rawValue: ISBN }]);
     (window as { BarcodeDetector?: unknown }).BarcodeDetector = class { detect = native; };
     open();
-    await userEvent.click(await screen.findByRole('button', { name: 'Apri la fotocamera' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Open the camera' }));
     await screen.findByText('Mansfield Park');
     expect(native).toHaveBeenCalled();
     expect(detect).not.toHaveBeenCalled();
@@ -97,7 +97,7 @@ describe('Scansiona senza BarcodeDetector (Safari iOS)', () => {
   it('senza fotocamera: messaggio chiaro', async () => {
     server();
     open();
-    await userEvent.click(await screen.findByRole('button', { name: 'Apri la fotocamera' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Open the camera' }));
     expect(await screen.findByText(/non usa la fotocamera: scrivi l’ISBN a mano/)).toBeInTheDocument();
   });
 });
@@ -118,12 +118,12 @@ describe('Scansione continua', () => {
     camera();
     open();
     await userEvent.click(await screen.findByRole('switch', { name: 'Scansione continua' }));
-    await userEvent.dblClick(screen.getByRole('button', { name: 'Apri la fotocamera' }));
+    await userEvent.dblClick(screen.getByRole('button', { name: 'Open the camera' }));
     expect(await screen.findByText('1 aggiunti')).toBeInTheDocument();
     await waitFor(() => expect(detect.mock.calls.length).toBeGreaterThan(2), { timeout: 2000 });
     expect(calls.filter((c) => c === 'POST /api/books')).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Chiudi la fotocamera' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Annulla Mansfield Park' }));
+    expect(screen.getByRole('button', { name: 'Close the camera' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel Mansfield Park' }));
     await waitFor(() => expect(calls).toContain(`DELETE /api/books/${ISBN}`));
     expect(screen.queryByText('1 aggiunti')).not.toBeInTheDocument();
   });
@@ -150,21 +150,21 @@ describe('Inventario', () => {
     const sw = await screen.findByRole('switch', { name: 'Inventario' });
     expect(sw.closest('label')!.className).toContain('min-h-11');
     await userEvent.click(sw);
-    await userEvent.dblClick(screen.getByRole('button', { name: 'Apri la fotocamera' }));
-    expect(await screen.findByText('Visti 1 di 2')).toBeInTheDocument();
+    await userEvent.dblClick(screen.getByRole('button', { name: 'Open the camera' }));
+    expect(await screen.findByText('Seen 1 di 2')).toBeInTheDocument();
     await waitFor(() => expect(detect.mock.calls.length).toBeGreaterThan(2), { timeout: 2000 });
     expect(screen.getAllByText('Mansfield Park — Jane Austen')).toHaveLength(1);
-    expect(screen.getByRole('region', { name: 'Non visti' })).toHaveTextContent('Orgoglio e pregiudizio');
+    expect(screen.getByRole('region', { name: 'Not seen' })).toHaveTextContent('Orgoglio e pregiudizio');
     expect(calls.some((c) => c.startsWith('POST') || c.startsWith('DELETE'))).toBe(false);
     expect(calls.filter((c) => c.startsWith(`GET /api/books/`))).toHaveLength(0);
 
     detect.mockImplementation(async () => [{ rawValue: '9781234567897' }]);
-    await screen.findByRole('button', { name: 'Aggiungi 9781234567897' });
-    expect(screen.getByText('Non in libreria')).toBeInTheDocument();
+    await screen.findByRole('button', { name: 'Add 9781234567897' });
+    expect(screen.getByText('Not in library')).toBeInTheDocument();
     expect(calls.filter((c) => c === 'POST /api/books')).toHaveLength(0);
-    await userEvent.dblClick(screen.getByRole('button', { name: 'Aggiungi 9781234567897' }));
+    await userEvent.dblClick(screen.getByRole('button', { name: 'Add 9781234567897' }));
     await waitFor(() => expect(calls.filter((c) => c === 'POST /api/books')).toHaveLength(1));
-    expect(await screen.findByText('Visti 2 di 3')).toBeInTheDocument();
+    expect(await screen.findByText('Seen 2 di 3')).toBeInTheDocument();
     detect.mockImplementation(async () => [{ rawValue: ISBN }]);
   });
 });

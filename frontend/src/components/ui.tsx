@@ -36,7 +36,7 @@ export function Msg({ text, error }: { text: string; error?: boolean }) {
 }
 
 export function Badge({ read, className }: { read?: boolean; className?: string }) {
-  return <span className={cn('inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold', read ? 'bg-ok text-white' : 'bg-gold text-on-gold', className)}>{read ? 'Letto' : 'Da leggere'}</span>;
+  return <span className={cn('inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold', read ? 'bg-ok text-white' : 'bg-gold text-on-gold', className)}>{read ? 'Read' : 'To read'}</span>;
 }
 
 export function Cover({ book, className, children }: { book: { cover?: string | null; title?: string }; className?: string; children?: ReactNode }) {

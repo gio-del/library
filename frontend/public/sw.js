@@ -1,7 +1,7 @@
 'use strict';
 // Only the «Server unreachable» page is cached; never /api/* or covers (data behind login).
 // If the list of files changes, change the cache name.
-const CACHE = 'libreria-v3';
+const CACHE = 'library-v4';
 const FILES = ['/offline.html', '/offline.css', '/emblem.png'];
 
 self.addEventListener('install', (e) => {

@@ -7,7 +7,7 @@ import { cn } from '../lib/cn';
 const tool = 'flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl bg-lilac-soft px-2 text-center text-sm font-medium text-title';
 
 // Two ways to provide a cover: «Choose from gallery» and «Take a photo»; the photo always goes through cropping.
-export function CoverPicker({ onPick, disabled, className, galleryLabel = 'Scegli dalla galleria' }: { onPick(f: Blob, name?: string): void; disabled?: boolean; className?: string; galleryLabel?: string }) {
+export function CoverPicker({ onPick, disabled, className, galleryLabel = 'Choose from gallery' }: { onPick(f: Blob, name?: string): void; disabled?: boolean; className?: string; galleryLabel?: string }) {
   const [cam, setCam] = useState(false);
   const [pending, setPending] = useState<{ blob: Blob; name?: string } | null>(null);
   return (
@@ -16,8 +16,8 @@ export function CoverPicker({ onPick, disabled, className, galleryLabel = 'Scegl
         <ImagePlus aria-hidden className="size-5" />{galleryLabel}
         <input type="file" accept="image/*" hidden disabled={disabled} onChange={(e) => { const f = e.target.files?.[0]; if (f) setPending({ blob: f, name: f.name }); e.target.value = ''; }} />
       </label>
-      <button type="button" className={tool} disabled={disabled} onClick={() => setCam(true)}><Camera aria-hidden className="size-5" />Scatta ora</button>
-      <CameraSheet open={cam} onOpenChange={setCam} onPhoto={(b) => setPending({ blob: b, name: 'Foto scattata' })} />
+      <button type="button" className={tool} disabled={disabled} onClick={() => setCam(true)}><Camera aria-hidden className="size-5" />Take a photo</button>
+      <CameraSheet open={cam} onOpenChange={setCam} onPhoto={(b) => setPending({ blob: b, name: 'Taken photo' })} />
       <CropSheet photo={pending?.blob ?? null} onCancel={() => setPending(null)} onUse={(b) => { const n = pending?.name; setPending(null); onPick(b, n); }} />
     </div>
   );

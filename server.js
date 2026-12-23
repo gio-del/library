@@ -38,7 +38,7 @@ const HEADERS = {
 function readConfig(env) {
   let password = env.AUTH_PASSWORD;
   if (!password && env.AUTH_PASSWORD_FILE) password = fs.readFileSync(env.AUTH_PASSWORD_FILE, 'utf8').replace(/\r?\n$/, '');
-  if (!password) throw new Error('manca la password: imposta AUTH_PASSWORD o AUTH_PASSWORD_FILE');
+  if (!password) throw new Error('missing password: set AUTH_PASSWORD or AUTH_PASSWORD_FILE');
   return {
     host: env.LISTEN_HOST || '127.0.0.1',
     port: Number(env.PORT || 8080),
@@ -77,7 +77,7 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
       const chunks = [];
       req.on('data', (c) => {
         size += c.length;
-        if (size > max) { if (size - c.length <= max) reject(Object.assign(new Error('troppo grande'), { status: 413 })); return; }
+        if (size > max) { if (size - c.length <= max) reject(Object.assign(new Error('too large'), { status: 413 })); return; }
         chunks.push(c);
       });
       req.on('end', () => {
@@ -85,7 +85,7 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
         try {
           const v = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
           if (v && typeof v === 'object' && !Array.isArray(v)) resolve(v); else throw new Error('x');
-        } catch { reject(Object.assign(new Error('JSON non valido'), { status: 400 })); }
+        } catch { reject(Object.assign(new Error('Invalid JSON'), { status: 400 })); }
       });
       req.on('error', reject);
     });
@@ -97,7 +97,7 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
       const chunks = [];
       req.on('data', (c) => {
         size += c.length;
-        if (size > max) { if (size - c.length <= max) reject(Object.assign(new Error('troppo grande'), { status: 413 })); return; }
+        if (size > max) { if (size - c.length <= max) reject(Object.assign(new Error('too large'), { status: 413 })); return; }
         chunks.push(c);
       });
       req.on('end', () => { if (size <= max) resolve(Buffer.concat(chunks)); });
@@ -136,7 +136,7 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
   }
 
   async function addWish(isbn) {
-    if (await store.get(isbn)) return { status: 409, body: { error: 'Ce l’hai già in libreria' } };
+    if (await store.get(isbn)) return { status: 409, body: { error: 'It is already in your library' } };
     const have = await wishlist.get(isbn);
     if (have) return { status: 200, body: { status: 'exists', item: have } };
     const item = { isbn, title: '', authors: [], cover: null, added: new Date(now()).toISOString() };
@@ -210,18 +210,18 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
     if (f.error) return { status: 400, body: { error: f.error } };
     const fields = f.fields;
     if (!fields.location) delete fields.location;
-    if (!fields.title) return { status: 400, body: { error: 'Il titolo è obbligatorio' } };
+    if (!fields.title) return { status: 400, body: { error: 'The title is required' } };
     let isbn = null;
     if (typeof b.isbn === 'string' && b.isbn.trim()) {
       isbn = normalize(b.isbn);
-      if (!isbn) return { status: 400, body: { error: 'ISBN non valido' } };
+      if (!isbn) return { status: 400, body: { error: 'Invalid ISBN' } };
       const have = await store.get(isbn);
       if (have) return { status: 200, body: { status: 'exists', book: have } };
     }
     const authors = fields.authors || [];
     if (b.force !== true) {
       const dup = (await store.list()).find((x) => sameText(x.title, fields.title) && sameText((x.authors || []).join(', '), authors.join(', ')));
-      if (dup) return { status: 409, body: { status: 'duplicate', error: 'Esiste già un libro con lo stesso titolo e autore', book: dup } };
+      if (dup) return { status: 409, body: { status: 'duplicate', error: 'A book with the same title and author already exists', book: dup } };
     }
     const book = { isbn: isbn || `m${crypto.randomBytes(6).toString('hex')}`, title: '', authors: [], publisher: '', year: '', cover: null, read: false, manual: true, genres: classify([], { title: fields.title }), ...fields, added: new Date(now()).toISOString() };
     if (!(await store.add(book))) return { status: 200, body: { status: 'exists', book: await store.get(book.isbn) } };
@@ -259,11 +259,11 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
     if (req.method === 'POST' && p === '/api/login') {
       const b = await readJson(req);
       const r = auth.login(String(b.user ?? config.user), String(b.password ?? ''));
-      if (r.error === 'troppi') return send(res, 429, { error: 'Troppi tentativi, riprova più tardi' });
-      if (r.error) return send(res, 401, { error: 'Credenziali errate' });
+      if (r.error === 'troppi') return send(res, 429, { error: 'Too many attempts, try again later' });
+      if (r.error) return send(res, 401, { error: 'Wrong credentials' });
       return send(res, 200, { ok: true }, { 'set-cookie': `sid=${r.token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${auth.maxAge}` });
     }
-    if (!auth.valid(token(req))) return send(res, 401, { error: 'Accesso richiesto' });
+    if (!auth.valid(token(req))) return send(res, 401, { error: 'Sign-in required' });
     if (req.method === 'POST' && p === '/api/logout') {
       auth.logout(token(req));
       return send(res, 200, { ok: true }, { 'set-cookie': 'sid=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0' });
@@ -271,19 +271,19 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
     if (p === '/api/notes' && req.method === 'GET') return send(res, 200, await notes.get());
     if (p === '/api/notes' && req.method === 'PUT') {
       const b = await readJson(req, 4 * MAX_TEXT);
-      if (typeof b.text !== 'string' || b.text.length > MAX_TEXT || !Number.isInteger(b.rev)) return send(res, 400, { error: 'Note non valide' });
+      if (typeof b.text !== 'string' || b.text.length > MAX_TEXT || !Number.isInteger(b.rev)) return send(res, 400, { error: 'Invalid notes' });
       return send(res, 200, await notes.put(b.text, b.rev, new Date(now()).toISOString()));
     }
     if (p === '/api/goal' && req.method === 'GET') return send(res, 200, await goal.get());
     if (p === '/api/goal' && req.method === 'PUT') {
       const b = await readJson(req);
-      if (!validGoal(b.goal)) return send(res, 400, { error: 'L’obiettivo è un numero intero da 1 a 999' });
+      if (!validGoal(b.goal)) return send(res, 400, { error: 'The goal is a whole number from 1 to 999' });
       return send(res, 200, await goal.put(b.goal));
     }
     if (p === '/api/wishlist' && req.method === 'GET') return send(res, 200, await wishlist.list());
     if (p === '/api/wishlist' && req.method === 'POST') {
       const isbn = normalize((await readJson(req)).isbn);
-      if (!isbn) return send(res, 400, { error: 'ISBN non valido' });
+      if (!isbn) return send(res, 400, { error: 'Invalid ISBN' });
       const r = await addWish(isbn);
       return send(res, r.status, r.body);
     }
@@ -295,10 +295,10 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
     }
     if (p === '/api/wishlist/restore' && req.method === 'POST') {
       const last = lastWishRemoved;
-      if (!last || now() - last.at > UNDO_MS) { lastWishRemoved = null; return send(res, 404, { error: 'Niente da ripristinare' }); }
-      if (await store.get(last.item.isbn)) return send(res, 409, { error: 'Ce l’hai già in libreria' });
+      if (!last || now() - last.at > UNDO_MS) { lastWishRemoved = null; return send(res, 404, { error: 'Nothing to restore' }); }
+      if (await store.get(last.item.isbn)) return send(res, 409, { error: 'It is already in your library' });
       const index = await wishlist.restore(last.item, last.index);
-      if (index === false) return send(res, 409, { error: 'È già tra i desideri' });
+      if (index === false) return send(res, 409, { error: 'It is already on your wishlist' });
       lastWishRemoved = null;
       if (last.cover && last.item.cover) {
         await fsp.mkdir(coversDir, { recursive: true, mode: 0o700 });
@@ -311,7 +311,7 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
       const isbn = normalize(wd[1]);
       const info = {};
       const gone = isbn && (await wishlist.remove(isbn, info));
-      if (!gone) return send(res, 404, { error: 'Non trovato' });
+      if (!gone) return send(res, 404, { error: 'Not found' });
       let cover = null;
       if (gone.cover && !(await store.get(isbn))) {
         const f = path.join(coversDir, gone.cover);
@@ -331,18 +331,18 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
       if (format === 'covers') {
         const day = new Date(now()).toISOString().slice(0, 10);
         const out = await exportCovers(await store.list(), (b) => fsp.readFile(path.join(coversDir, `${b.isbn}.jpg`)), MAX_IMPORT - 64 * 1024);
-        return send(res, 200, JSON.stringify(out) + '\n', { 'content-disposition': `attachment; filename="copertine-${day}.json"`, 'content-type': 'application/json; charset=utf-8' });
+        return send(res, 200, JSON.stringify(out) + '\n', { 'content-disposition': `attachment; filename="covers-${day}.json"`, 'content-type': 'application/json; charset=utf-8' });
       }
-      if (format !== 'json' && format !== 'csv') return send(res, 400, { error: 'Formato non valido' });
+      if (format !== 'json' && format !== 'csv') return send(res, 400, { error: 'Invalid format' });
       const all = await store.list();
       const day = new Date(now()).toISOString().slice(0, 10);
-      const disposition = { 'content-disposition': `attachment; filename="libreria-${day}.${format}"` };
+      const disposition = { 'content-disposition': `attachment; filename="library-${day}.${format}"` };
       if (format === 'json') {
         const out = { books: all, wishlist: await wishlist.list() };
         // an unreadable notes or goal file must not prevent saving the books
-        const skip = (what) => (e) => { console.warn(`Esportazione senza ${what}: ${e.message}`); };
-        const text = (await notes.get().catch(skip('le note')))?.text;
-        const target = (await goal.get().catch(skip('l’obiettivo')))?.goal;
+        const skip = (what) => (e) => { console.warn(`Export without ${what}: ${e.message}`); };
+        const text = (await notes.get().catch(skip('notes')))?.text;
+        const target = (await goal.get().catch(skip('goal')))?.goal;
         if (text) out.notes = text;
         if (target) out.goal = target;
         return send(res, 200, JSON.stringify(out, null, 2) + '\n', { ...disposition, 'content-type': 'application/json; charset=utf-8' });
@@ -377,7 +377,7 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
       let wishlistAdded = 0;
       for (const w of r.wishlist) if (!(await store.get(w.isbn)) && (await wishlist.add(w))) wishlistAdded++;
       // a damaged file on the server stays as is: the books have already been imported
-      const failed = (e) => { console.warn(`Importazione: ${e.message}`); return 'failed'; };
+      const failed = (e) => { console.warn(`Import: ${e.message}`); return 'failed'; };
       const out = { added, skipped: r.books.length - added, invalid: r.invalid, wishlistAdded };
       const n = r.notes === undefined ? null : await notes.restore(r.notes, new Date(now()).toISOString()).catch(failed);
       const g = r.goal === undefined ? null : await goal.restore(r.goal).catch(failed);
@@ -392,7 +392,7 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
         return send(res, r.status, r.body);
       }
       const isbn = normalize(body.isbn);
-      if (!isbn) return send(res, 400, { error: 'ISBN non valido' });
+      if (!isbn) return send(res, 400, { error: 'Invalid ISBN' });
       const r = await addBook(isbn);
       return send(res, r.status, r.body);
     }
@@ -407,9 +407,9 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
     }
     if (req.method === 'POST' && p === '/api/books/restore') {
       const last = lastDeleted;
-      if (!last || now() - last.at > UNDO_MS) { lastDeleted = null; return send(res, 404, { error: 'Niente da ripristinare' }); }
+      if (!last || now() - last.at > UNDO_MS) { lastDeleted = null; return send(res, 404, { error: 'Nothing to restore' }); }
       const r = await store.restore(last.items.map((i) => i.book));
-      if (!r.restored.length) return send(res, 409, { error: 'Il libro è già in libreria' });
+      if (!r.restored.length) return send(res, 409, { error: 'The book is already in the library' });
       lastDeleted = null;
       await fsp.mkdir(coversDir, { recursive: true, mode: 0o700 });
       for (const i of last.items) if (i.cover && r.restored.includes(i.book)) await fsp.writeFile(path.join(coversDir, i.book.cover), i.cover, { mode: 0o600 });
@@ -417,12 +417,12 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
     }
     if (req.method === 'POST' && p === '/api/books/bulk') {
       const b = await readJson(req, MAX_BULK_BODY);
-      if (!Array.isArray(b.isbns) || !b.isbns.length || b.isbns.length > 1000 || b.isbns.some((k) => typeof k !== 'string' || !keyRe('').test(k))) return send(res, 400, { error: 'Libri non validi' });
-      if (!['read', 'unread', 'addGenre', 'delete'].includes(b.action)) return send(res, 400, { error: 'Azione non valida' });
+      if (!Array.isArray(b.isbns) || !b.isbns.length || b.isbns.length > 1000 || b.isbns.some((k) => typeof k !== 'string' || !keyRe('').test(k))) return send(res, 400, { error: 'Invalid books' });
+      if (!['read', 'unread', 'addGenre', 'delete'].includes(b.action)) return send(res, 400, { error: 'Invalid action' });
       let genre = '';
       if (b.action === 'addGenre') {
         genre = typeof b.value === 'string' ? b.value.trim().slice(0, 40) : '';
-        if (!genre || genre === 'Altro' || genre === 'Senza genere') return send(res, 400, { error: 'Genere non valido' });
+        if (!genre || genre === 'Altro' || genre === 'Senza genere') return send(res, 400, { error: 'Invalid genre' });
       }
       const today = new Date(now()).toISOString().slice(0, 10);
       const change = {
@@ -442,12 +442,12 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
     const lk = /^\/api\/books\/(\d{13})\/lookup$/.exec(p); // only with an ISBN
     if (req.method === 'POST' && lk) {
       const r = await retryBook(lk[1]);
-      return r ? send(res, 200, r) : send(res, 404, { error: 'Non trovato' });
+      return r ? send(res, 200, r) : send(res, 404, { error: 'Not found' });
       }
     if (req.method === 'GET' && p === '/api/search') {
       const title = (url.searchParams.get('title') || '').trim().slice(0, 200);
       const author = (url.searchParams.get('author') || '').trim().slice(0, 200);
-      if (!title) return send(res, 400, { error: 'Il titolo è obbligatorio' });
+      if (!title) return send(res, 400, { error: 'The title is required' });
       try { const r = await searchBooksDetailed(title, author, fetchFn); return send(res, 200, { candidates: r.results, failed: r.failed }); } catch { return send(res, 200, { candidates: [], failed: ['openlibrary', 'sbn', 'googlebooks'] }); }
     }
     const one = /^\/api\/(books|lookup)\/([^/]{1,40})$/.exec(p);
@@ -455,10 +455,10 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
       let raw = one[2];
       try { raw = decodeURIComponent(raw); } catch { /* stays raw, invalid */ }
       const isbn = one[1] === 'books' && /^m[0-9a-f]{12}$/.test(raw) ? raw : normalize(raw);
-      if (!isbn) return send(res, 400, { error: 'ISBN non valido' });
+      if (!isbn) return send(res, 400, { error: 'Invalid ISBN' });
       if (one[1] === 'books') {
         const book = await store.get(isbn);
-        return book ? send(res, 200, book) : send(res, 404, { error: 'Non trovato' });
+        return book ? send(res, 200, book) : send(res, 404, { error: 'Not found' });
       }
       // Preview from the sources for a book not in the library: no writes, never an error.
       try {
@@ -471,11 +471,11 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
       const b = await readJson(req);
       const patch = {};
       if ('read' in b) {
-        if (typeof b.read !== 'boolean') return send(res, 400, { error: 'Stato non valido' });
+        if (typeof b.read !== 'boolean') return send(res, 400, { error: 'Invalid status' });
         patch.read = b.read;
       }
       if ('genres' in b) {
-        if (!Array.isArray(b.genres) || b.genres.length > MAX_GENRES || b.genres.some((g) => typeof g !== 'string')) return send(res, 400, { error: 'Generi non validi' });
+        if (!Array.isArray(b.genres) || b.genres.length > MAX_GENRES || b.genres.some((g) => typeof g !== 'string')) return send(res, 400, { error: 'Invalid genres' });
         patch.genres = [...new Set(b.genres.map((g) => g.trim().slice(0, 40)).filter((g) => g && g !== 'Altro' && g !== 'Senza genere'))];
         patch.genresManual = true;
       }
@@ -488,25 +488,25 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
       const sn = cleanSeriesNo(b);
       if (sn.error) return send(res, 400, { error: sn.error });
       if ('value' in sn) patch.seriesNo = sn.value;
-      if (!Object.keys(patch).length && !rd.unset.length) return send(res, 400, { error: 'Stato non valido' });
+      if (!Object.keys(patch).length && !rd.unset.length) return send(res, 400, { error: 'Invalid status' });
       const old = await store.get(pt[1]);
       const next = old && { ...old, ...patch };
       for (const k of rd.unset) if (next) delete next[k];
       if (next && !next.location) delete next.location;
       if (next && next.seriesNo == null) delete next.seriesNo;
       const book = next && (await store.replace(next));
-      return book ? send(res, 200, { book }) : send(res, 404, { error: 'Non trovato' });
+      return book ? send(res, 200, { book }) : send(res, 404, { error: 'Not found' });
     }
     if (req.method === 'POST' && p === '/api/cover-read') {
-      if (!coverReader) return send(res, 404, { error: 'Lettura non disponibile' });
+      if (!coverReader) return send(res, 404, { error: 'Reading not available' });
       const img = await readRaw(req, MAX_COVER_UPLOAD);
-      if (img.length < 4 || img[0] !== 0xff || img[1] !== 0xd8 || img[2] !== 0xff) return send(res, 400, { error: 'Immagine non valida (serve un JPEG)' });
-      try { return send(res, 200, await coverReader.read(img)); } catch (e) { return send(res, e.status || 502, { error: e.status ? e.message : 'Non riesco a leggere la copertina' }); }
+      if (img.length < 4 || img[0] !== 0xff || img[1] !== 0xd8 || img[2] !== 0xff) return send(res, 400, { error: 'Invalid image (a JPEG is required)' });
+      try { return send(res, 200, await coverReader.read(img)); } catch (e) { return send(res, e.status || 502, { error: e.status ? e.message : 'Cannot read the cover' }); }
     }
     const cv = keyRe('\\/api\\/books\\/', '\\/cover').exec(p);
     if (req.method === 'PUT' && cv) {
       const img = await readRaw(req, MAX_COVER_UPLOAD);
-      if (img.length < 4 || img[0] !== 0xff || img[1] !== 0xd8 || img[2] !== 0xff) return send(res, 400, { error: 'Immagine non valida (serve un JPEG)' });
+      if (img.length < 4 || img[0] !== 0xff || img[1] !== 0xd8 || img[2] !== 0xff) return send(res, 400, { error: 'Invalid image (a JPEG is required)' });
       let failed = false;
       const book = await store.update(cv[1], async (cur) => {
         const next = { ...cur, cover: null };
@@ -514,29 +514,29 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
         if (!next.cover) { failed = true; return cur; }
         return { ...next, coverSource: 'user' };
       });
-      if (failed) return send(res, 500, { error: 'Copertina non salvata' });
-      return book ? send(res, 200, { book }) : send(res, 404, { error: 'Non trovato' });
+      if (failed) return send(res, 500, { error: 'Cover not saved' });
+      return book ? send(res, 200, { book }) : send(res, 404, { error: 'Not found' });
     }
     const m = /^\/api\/books\/([\d-]{10,17}|\d{9}X|m[0-9a-f]{12})$/.exec(p);
     if (req.method === 'DELETE' && m) {
       const isbn = /^m/.test(m[1]) ? m[1] : normalize(m[1]);
       const gone = isbn && (await store.remove(isbn));
-      if (!gone) return send(res, 404, { error: 'Non trovato' });
+      if (!gone) return send(res, 404, { error: 'Not found' });
       await rememberDeleted([gone]);
       return send(res, 200, { ok: true });
     }
-    return send(res, 404, { error: 'Non trovato' });
+    return send(res, 404, { error: 'Not found' });
   }
 
   async function handle(req, res) {
     const url = new URL(req.url, 'http://localhost');
     const p = url.pathname;
     if (p.startsWith('/api/')) return api(req, res, url);
-    if (req.method !== 'GET') return send(res, 405, 'Metodo non consentito');
+    if (req.method !== 'GET') return send(res, 405, 'Method not allowed');
     const cover = keyRe('\\/covers\\/', '\\.jpg').exec(p);
     if (cover) {
-      if (!auth.valid(token(req))) return send(res, 401, 'Accesso richiesto');
-      try { return send(res, 200, await fsp.readFile(path.join(coversDir, `${cover[1]}.jpg`)), { 'content-type': 'image/jpeg' }); } catch { return send(res, 404, 'Non trovato'); }
+      if (!auth.valid(token(req))) return send(res, 401, 'Sign-in required');
+      try { return send(res, 200, await fsp.readFile(path.join(coversDir, `${cover[1]}.jpg`)), { 'content-type': 'image/jpeg' }); } catch { return send(res, 404, 'Not found'); }
     }
     // Login screen logo: the one in the data dir (personal, outside the repo) if present, otherwise the emblem.
     if (p === '/logo') {
@@ -550,15 +550,15 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
     const name = asset ? `assets/${asset[1]}` : p.slice(1);
     const isFile = asset || /^[a-z0-9-]+\.(html|css|js|webmanifest|png|svg)$/.test(name);
     // App addresses (/libreria, /libro/123…): same page, the router picks the screen.
-    if (!isFile && !path.extname(p)) return fsp.readFile(path.join(publicDir, 'index.html')).then((b) => send(res, 200, b, { 'content-type': TYPES['.html'] }), () => send(res, 404, 'Non trovato'));
-    if (!isFile) return send(res, 404, 'Non trovato');
+    if (!isFile && !path.extname(p)) return fsp.readFile(path.join(publicDir, 'index.html')).then((b) => send(res, 200, b, { 'content-type': TYPES['.html'] }), () => send(res, 404, 'Not found'));
+    if (!isFile) return send(res, 404, 'Not found');
     const extra = { 'content-type': TYPES[path.extname(name)], ...(asset ? { 'cache-control': 'public, max-age=31536000, immutable' } : {}) };
-    try { return send(res, 200, await fsp.readFile(path.join(publicDir, name)), extra); } catch { return send(res, 404, 'Non trovato'); }
+    try { return send(res, 200, await fsp.readFile(path.join(publicDir, name)), extra); } catch { return send(res, 404, 'Not found'); }
   }
 
   return http.createServer((req, res) => {
     handle(req, res).catch((e) => {
-      if (!res.headersSent) send(res, e.status || 500, { error: e.status ? e.message : 'Errore interno' });
+      if (!res.headersSent) send(res, e.status || 500, { error: e.status ? e.message : 'Internal error' });
       else res.end();
     });
   });
@@ -569,6 +569,6 @@ module.exports = { createServer, readConfig };
 if (require.main === module) {
   const config = readConfig(process.env);
   createServer({ config }).listen(config.port, config.host, () => {
-    console.log(`library in ascolto su ${config.host}:${config.port}`);
+    console.log(`library listening on ${config.host}:${config.port}`);
   });
 }

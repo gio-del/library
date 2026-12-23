@@ -15,7 +15,7 @@ export function Confirm({ open, onOpenChange, title, children, action, onConfirm
           <AlertDialog.Description className="mb-4 text-muted [overflow-wrap:anywhere]">{children}</AlertDialog.Description>
           <div className="flex flex-col gap-2">
             <AlertDialog.Action asChild><Button variant={danger ? 'danger' : 'primary'} onClick={onConfirm}>{action}</Button></AlertDialog.Action>
-            <AlertDialog.Cancel asChild><Button variant="ghost">Annulla</Button></AlertDialog.Cancel>
+            <AlertDialog.Cancel asChild><Button variant="ghost">Cancel</Button></AlertDialog.Cancel>
           </div>
         </AlertDialog.Content>
       </AlertDialog.Portal>

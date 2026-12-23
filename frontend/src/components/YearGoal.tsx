@@ -29,14 +29,14 @@ export function YearGoal({ year, done }: { year: number; done: number }) {
   async function submit(e: FormEvent) {
     e.preventDefault();
     const n = Number(value);
-    if (!/^\d{1,3}$/.test(value.trim()) || n < 1) { setError('Scrivi un numero intero da 1 a 999'); return; }
+    if (!/^\d{1,3}$/.test(value.trim()) || n < 1) { setError('Enter a whole number from 1 to 999'); return; }
     setBusy(true);
     try {
       const r = await api<{ goal: number }>('PUT', '/api/goal', { goal: n });
       setGoal(r.goal);
       setEditing(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Errore');
+      setError(err instanceof Error ? err.message : 'Error');
     } finally {
       setBusy(false);
     }
@@ -46,26 +46,26 @@ export function YearGoal({ year, done }: { year: number; done: number }) {
   const h = 'mb-2 text-sm font-semibold uppercase tracking-wide text-muted';
   return (
     <section aria-labelledby="st-obj">
-      <h2 id="st-obj" className={h}>Obiettivo {year}</h2>
-      {!ready ? <Msg text="Carico…" /> : editing ? (
+      <h2 id="st-obj" className={h}>{year} goal</h2>
+      {!ready ? <Msg text="Loading…" /> : editing ? (
         <form onSubmit={(e) => void submit(e)} noValidate>
-          <Field label="Libri da leggere quest’anno" error={error}>
+          <Field label="Books to read this year" error={error}>
             <Input type="text" inputMode="numeric" autoComplete="off" autoFocus value={value} onChange={(e) => setValue(e.target.value)} />
           </Field>
           <div className="flex gap-2">
-            <Button type="submit" disabled={busy}>Salva</Button>
-            <Button variant="ghost" onClick={() => setEditing(false)}>Annulla</Button>
+            <Button type="submit" disabled={busy}>Save</Button>
+            <Button variant="ghost" onClick={() => setEditing(false)}>Cancel</Button>
           </div>
         </form>
       ) : goal === null ? (
-        <Button variant="soft" onClick={edit}>Imposta un obiettivo</Button>
+        <Button variant="soft" onClick={edit}>Set a goal</Button>
       ) : (
         <>
-          <p className="text-lg"><strong className="text-title">{done} di {goal}</strong> {goal === 1 ? 'libro' : 'libri'}</p>
-          <div role="progressbar" aria-label={`Obiettivo ${year}`} aria-valuemin={0} aria-valuemax={goal} aria-valuenow={Math.min(done, goal)} aria-valuetext={`${done} di ${goal} libri (${pct}%)`} className="mt-2 h-4 overflow-hidden rounded-full bg-lilac-soft">
+          <p className="text-lg"><strong className="text-title">{done} of {goal}</strong> {goal === 1 ? 'book' : 'books'}</p>
+          <div role="progressbar" aria-label={`${year} goal`} aria-valuemin={0} aria-valuemax={goal} aria-valuenow={Math.min(done, goal)} aria-valuetext={`${done} of ${goal} books (${pct}%)`} className="mt-2 h-4 overflow-hidden rounded-full bg-lilac-soft">
             <div className="h-full rounded-full bg-ok transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${pct}%` }} />
           </div>
-          <Button variant="ghost" className="mt-3" onClick={edit}><Pencil aria-hidden className="size-4" />Modifica obiettivo</Button>
+          <Button variant="ghost" className="mt-3" onClick={edit}><Pencil aria-hidden className="size-4" />Edit goal</Button>
         </>
       )}
     </section>

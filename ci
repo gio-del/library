@@ -26,6 +26,6 @@ backend() {
 for section in "$@"; do
 	case $section in
 	frontend | backend) echo "== ./ci $section" && "$section" ;;
-	*) echo "./ci: sezione sconosciuta '$section' (frontend, backend)" >&2 && exit 2 ;;
+	*) echo "./ci: unknown section '$section' (frontend, backend)" >&2 && exit 2 ;;
 	esac
 done

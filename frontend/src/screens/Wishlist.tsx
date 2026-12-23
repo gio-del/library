@@ -40,7 +40,7 @@ export function Wishlist() {
       // the link is at the end of the shared text: if too long, keep the tail
       const r = await api<{ status: 'saved' | 'exists' }>('POST', '/api/wishlist/amazon', { text: text.slice(-1000) });
       setLink('');
-      toast(r.status === 'exists' ? 'È già tra i desideri' : 'Aggiunto ai desideri');
+      toast(r.status === 'exists' ? 'Already on your wishlist' : 'Added to your wishlist');
       setItems(await api<WishItem[]>('GET', '/api/wishlist'));
     } catch (e) {
       done = !(e instanceof ApiError && e.status === 401);
@@ -62,7 +62,7 @@ export function Wishlist() {
   function submit(e: FormEvent) {
     e.preventDefault();
     if (link.trim()) void addLink(link);
-    else setLinkErr('Incolla prima il link');
+    else setLinkErr('Paste the link first');
   }
 
   const drop = (isbn: string) => setItems((cur) => (cur || []).filter((x) => x.isbn !== isbn));
@@ -73,7 +73,7 @@ export function Wishlist() {
     try {
       await api('DELETE', `/api/wishlist/${w.isbn}`);
       drop(w.isbn);
-      toast('Tolto dai desideri', false, { label: 'Annulla', onClick: () => { void undo(); } });
+      toast('Removed from your wishlist', false, { label: 'Undo', onClick: () => { void undo(); } });
     } catch (e) { toast((e as Error).message, true); }
     setBusy('');
   }
@@ -86,7 +86,7 @@ export function Wishlist() {
         list.splice(Math.min(r.index, list.length), 0, r.item);
         return list;
       });
-      toast('Desiderio rimesso');
+      toast('Wish restored');
     } catch (e) { toast((e as Error).message, true); }
   }
 
@@ -97,7 +97,7 @@ export function Wishlist() {
       const r = await api<{ book: Book }>('POST', '/api/books', { isbn: w.isbn });
       upsert(r.book);
       drop(w.isbn);
-      toast('Aggiunto alla libreria');
+      toast('Added to the library');
     } catch (e) { toast((e as Error).message, true); }
     setBusy('');
   }
@@ -105,32 +105,32 @@ export function Wishlist() {
   async function share() {
     if (!items || items.length === 0) return;
     const text = wishlistText(items);
-    await shareText('Lista dei desideri', text, toast, 'Non riesco a copiare la lista');
+    await shareText('Wishlist', text, toast, 'Cannot copy the list');
   }
 
   return (
-    <SubPage title="Desideri" fallback="/libreria">
+    <SubPage title="Wishlist" fallback="/libreria">
       <form onSubmit={submit} noValidate className="mb-4 rounded-2xl bg-paper px-3 pb-3 pt-px shadow-sm">
-        <Field label="Incolla il link di Amazon" error={linkErr}>
+        <Field label="Paste the Amazon link" error={linkErr}>
           <Input value={link} onChange={(e) => { setLink(e.target.value); setLinkErr(''); }} inputMode="url" enterKeyHint="send" autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="https://www.amazon.it/dp/…" />
         </Field>
-        <Button type="submit" className="w-full" disabled={adding}><Plus aria-hidden className="size-5" />{adding ? 'Cerco il libro…' : 'Aggiungi ai desideri'}</Button>
+        <Button type="submit" className="w-full" disabled={adding}><Plus aria-hidden className="size-5" />{adding ? 'Looking for the book…' : 'Add to wishlist'}</Button>
       </form>
-      {!err && items !== null && <Button className="mb-3" disabled={items.length === 0} onClick={() => void share()}><Share2 aria-hidden className="size-5" />Condividi la lista</Button>}
-      {err ? <Msg text={err} error /> : items === null ? <Msg text="Carico…" /> : items.length === 0 ? <Msg text="Nessun desiderio: incolla qui sopra un link di Amazon o segna i libri dalla schermata Scansiona." /> : (
+      {!err && items !== null && <Button className="mb-3" disabled={items.length === 0} onClick={() => void share()}><Share2 aria-hidden className="size-5" />Share the list</Button>}
+      {err ? <Msg text={err} error /> : items === null ? <Msg text="Loading…" /> : items.length === 0 ? <Msg text="Your wishlist is empty: paste an Amazon link above or add books from the Scan screen." /> : (
         <ul className="m-0 flex list-none flex-col gap-3 p-0">
           {items.map((w) => (
             <li key={w.isbn} className="flex gap-3 rounded-2xl bg-paper p-3 shadow-sm">
               <Cover book={{ cover: w.cover, title: w.title || w.isbn }} className="w-16 shrink-0 self-start" />
               <div className="flex min-w-0 flex-1 flex-col gap-2">
                 <div className="[overflow-wrap:anywhere]">
-                  <p className="m-0 font-semibold">{w.title || 'Senza titolo'}</p>
+                  <p className="m-0 font-semibold">{w.title || 'Untitled'}</p>
                   <p className="m-0 text-sm text-muted">{(w.authors || []).join(', ') || w.isbn}</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <Button disabled={!!busy} onClick={() => void bought(w)}>L’ho comprato</Button>
-                  <a href={amazonSearchUrl(w)} target="_blank" rel="noopener noreferrer" aria-label={`Cerca ${w.title || w.isbn} su Amazon (si apre in una nuova scheda)`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-lilac-soft px-4 font-medium text-title"><ExternalLink aria-hidden className="size-5" />Cerca su Amazon</a>
-                  <Button variant="ghost" disabled={!!busy} aria-label={`Togli ${w.title || w.isbn} dai desideri`} onClick={() => void remove(w)}><Trash2 aria-hidden className="size-5" />Togli</Button>
+                  <Button disabled={!!busy} onClick={() => void bought(w)}>I bought it</Button>
+                  <a href={amazonSearchUrl(w)} target="_blank" rel="noopener noreferrer" aria-label={`Search for ${w.title || w.isbn} on Amazon (opens in a new tab)`} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-lilac-soft px-4 font-medium text-title"><ExternalLink aria-hidden className="size-5" />Search on Amazon</a>
+                  <Button variant="ghost" disabled={!!busy} aria-label={`Remove ${w.title || w.isbn} from your wishlist`} onClick={() => void remove(w)}><Trash2 aria-hidden className="size-5" />Remove</Button>
                 </div>
               </div>
             </li>

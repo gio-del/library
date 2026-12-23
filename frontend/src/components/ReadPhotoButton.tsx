@@ -21,7 +21,7 @@ export function ReadPhotoButton({ getPhoto, onRead, disabled }: { getPhoto(): Pr
       setMsg(onRead(await readCover(await getPhoto())));
     } catch (e) {
       const status = (e as { status?: number }).status;
-      setErr(status === 404 ? 'Lettura non disponibile' : (e as Error).message || 'Non riesco a leggere la copertina');
+      setErr(status === 404 ? 'Reading not available' : (e as Error).message || 'Cannot read the cover');
     } finally {
       going.current = false;
       setBusy(false);
@@ -31,7 +31,7 @@ export function ReadPhotoButton({ getPhoto, onRead, disabled }: { getPhoto(): Pr
   return (
     <div>
       <Button variant="ghost" className="w-full" disabled={disabled || busy} aria-busy={busy} onClick={() => void go()}>
-        <ScanText aria-hidden className="size-5" />{busy ? 'Leggo la copertina…' : 'Leggi i dati dalla foto'}
+        <ScanText aria-hidden className="size-5" />{busy ? 'Reading the cover…' : 'Read data from photo'}
       </Button>
       {msg && <p role="status" className="mb-0 mt-2 text-sm text-muted">{msg}</p>}
       {err && <p role="alert" className="mb-0 mt-2 text-sm text-danger">{err}</p>}

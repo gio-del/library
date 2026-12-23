@@ -10,12 +10,20 @@ export function amazonSearchUrl(item: { isbn: string; title?: string; authors?: 
   const q = /^\d{13}$/.test(item.isbn) ? item.isbn : [item.title, ...(item.authors || [])].filter(Boolean).join(' ') || item.isbn;
   return `https://www.amazon.it/s?k=${encodeURIComponent(q)}`;
 }
-export const bookTitle = (b: Book) => b.title || (hasIsbn(b) ? b.isbn : 'Senza titolo');
+export const bookTitle = (b: Book) => b.title || (hasIsbn(b) ? b.isbn : 'Untitled');
 
 // The genres the server can assign (lib/genres.js); the book page offers them for manual correction.
 export const GENRES = ['Fantasy', 'Romantasy', 'Young adult', 'Distopico', 'Fantascienza', 'Giallo', 'Romance', 'Horror', 'Storico', 'Classici', 'Narrativa', 'Biografia', 'Saggio', 'Fumetti', 'Poesia', 'Teatro', 'Ragazzi'];
 export const MAX_GENRES = 5;
-export const UNCLASSIFIED = 'Da classificare';
+export const UNCLASSIFIED = 'Unclassified';
+
+// Genres and languages are saved with their original Italian values (books.json, export, import): only what is shown is translated.
+const GENRE_LABELS: Record<string, string> = { Distopico: 'Dystopian', Fantascienza: 'Science fiction', Giallo: 'Mystery', Storico: 'Historical', Classici: 'Classics', Narrativa: 'Fiction', Biografia: 'Biography', Saggio: 'Non-fiction', Fumetti: 'Comics', Poesia: 'Poetry', Teatro: 'Drama', Ragazzi: 'Children’s' };
+export const genreLabel = (g: string) => (Object.hasOwn(GENRE_LABELS, g) ? GENRE_LABELS[g] : g);
+/** A genre typed by the user: the English name of a known genre maps to its saved value. */
+export const genreValue = (typed: string) => GENRES.find((g) => genreLabel(g).toLowerCase() === typed.toLowerCase()) ?? typed;
+const LANGUAGE_LABELS: Record<string, string> = { italiano: 'Italian', inglese: 'English', francese: 'French', tedesco: 'German', spagnolo: 'Spanish', portoghese: 'Portuguese', latino: 'Latin' };
+export const languageLabel = (l: string) => (Object.hasOwn(LANGUAGE_LABELS, l.toLowerCase()) ? LANGUAGE_LABELS[l.toLowerCase()] : l);
 
 // «Altro» and «Senza genere» no longer exist (also in old data): a book without genres is «Unclassified».
 export function bookGenres(b: Book): string[] {
@@ -30,7 +38,7 @@ export function genreCounts(books: Book[], f: ReadFilter, selected: string): [st
   const counts = new Map<string, number>();
   for (const b of books.filter((x) => matchRead(x, f))) for (const g of bookGenres(b)) counts.set(g, (counts.get(g) || 0) + 1);
   if (selected && !counts.has(selected)) counts.set(selected, 0);
-  return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'it'));
+  return [...counts].sort((a, b) => b[1] - a[1] || genreLabel(a[0]).localeCompare(genreLabel(b[0]), 'en'));
 }
 
 export const seriesOf = (b: Book) => (typeof b.series === 'string' ? b.series.trim() : '');
@@ -70,10 +78,10 @@ export function seriesCounts(books: Book[], f: ReadFilter, selected: string): [s
     if (s) counts.set(s, (counts.get(s) || 0) + 1);
   }
   if (selected && !counts.has(selected)) counts.set(selected, 0);
-  return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'it'));
+  return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'en'));
 }
 
-export const languageOf = (b: Book) => (typeof b.language === 'string' ? b.language.trim().replace(/\s+/g, ' ') : '');
+export const languageOf = (b: Book) => (typeof b.language === 'string' ? languageLabel(b.language.trim().replace(/\s+/g, ' ')) : '');
 export const publisherOf = (b: Book) => (typeof b.publisher === 'string' ? b.publisher.trim().replace(/\s+/g, ' ') : '');
 
 function valueCounts(books: Book[], f: ReadFilter, selected: string, of: (b: Book) => string): [string, number][] {
@@ -86,7 +94,7 @@ function valueCounts(books: Book[], f: ReadFilter, selected: string, of: (b: Boo
     counts.set(norm(v), e);
   }
   if (selected && !counts.has(norm(selected))) counts.set(norm(selected), [selected, 0]);
-  return [...counts.values()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'it'));
+  return [...counts.values()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'en'));
 }
 
 /** Book languages with counts (ignoring case, spaces and accents); empty values are skipped. */
@@ -109,7 +117,7 @@ export function authorCounts(books: Book[], f: ReadFilter, selected: string): [s
     }
   }
   if (selected && !counts.has(norm(selected))) counts.set(norm(selected), [selected, 0]);
-  return [...counts.values()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'it'));
+  return [...counts.values()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'en'));
 }
 
 export interface AuthorTop { name: string; books: number; read: number }
@@ -128,7 +136,7 @@ export function topAuthors(books: Book[], limit = 5): AuthorTop[] {
   }
   return [...m.values()]
     .filter((e) => e.books >= 2)
-    .sort((a, b) => b.books - a.books || authorSortKey(a.name).localeCompare(authorSortKey(b.name), 'it'))
+    .sort((a, b) => b.books - a.books || authorSortKey(a.name).localeCompare(authorSortKey(b.name), 'en'))
     .slice(0, limit);
 }
 
@@ -211,7 +219,7 @@ export function sortBooks(books: Book[], order: SortOrder, bySeriesNo = false): 
     }
     const x = text(a), y = text(b);
     if (!x || !y) return x ? -1 : y ? 1 : 0;
-    return x.localeCompare(y, 'it');
+    return x.localeCompare(y, 'en');
   });
 }
 
@@ -237,13 +245,14 @@ export function countField(books: Book[], field: 'language' | 'publisher'): [str
   const m = new Map<string, [string, number]>();
   for (const b of books) {
     const v = b[field];
-    const label = typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '';
+    const raw = typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '';
+    const label = field === 'language' ? languageLabel(raw) : raw;
     if (!label) continue;
     const k = label.toLowerCase();
     const e = m.get(k);
     if (e) e[1]++; else m.set(k, [label, 1]);
   }
-  return [...m.values()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'it'));
+  return [...m.values()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'en'));
 }
 
 // Same counts as the Library (matchRead, genreCounts); months are the last 6 up to `now`, in local time.
@@ -251,7 +260,7 @@ export function libraryStats(books: Book[], now: Date): LibraryStats {
   const key = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
   const blank = () => Array.from({ length: STATS_MONTHS }, (_, i) => {
     const d = new Date(now.getFullYear(), now.getMonth() - (STATS_MONTHS - 1 - i), 1);
-    return { key: key(d), label: d.toLocaleDateString('it-IT', { month: 'short', year: '2-digit' }), count: 0 };
+    return { key: key(d), label: d.toLocaleDateString('en-GB', { month: 'short', year: '2-digit' }), count: 0 };
   });
   const months = blank();
   const readMonths = blank();
@@ -287,11 +296,11 @@ export function groupLabel(b: Book, order: SortOrder): string | null {
   if (order === 'year') return String(yearOf(b) ?? '#');
   if (order === 'read') {
     const r = readAtOf(b);
-    return r ? new Date(Number(r.slice(0, 4)), Number(r.slice(5, 7)) - 1, 1).toLocaleDateString('it', { month: 'short', year: 'numeric' }) : '#';
+    return r ? new Date(Number(r.slice(0, 4)), Number(r.slice(5, 7)) - 1, 1).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : '#';
   }
   if (order === 'recent') {
     const d = b.added ? new Date(b.added) : null;
-    return d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString('it', { month: 'short', year: 'numeric' }) : '#';
+    return d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : '#';
   }
   const key = order === 'title' ? norm(b.title || '').trim() : authorSortKey(b.authors.find(Boolean) || '');
   const c = key.charAt(0).toUpperCase();
@@ -324,7 +333,7 @@ export function bookShareText(b: Book): string {
   const rating = ratingOf(b);
   return [
     bookTitle(b) + (authors ? ` — ${authors}` : ''),
-    rating ? `Voto: ${rating}/5` : '',
+    rating ? `Rating: ${rating}/5` : '',
     amazonSearchUrl(b),
   ].filter(Boolean).join('\n');
 }

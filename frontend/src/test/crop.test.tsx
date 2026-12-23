@@ -20,7 +20,7 @@ async function pick(onPick = vi.fn()) {
   const { container } = render(<CoverPicker onPick={onPick} />);
   const input = container.querySelector('input[type=file]') as HTMLInputElement;
   await userEvent.upload(input, new File(['a'], 'c.png', { type: 'image/png' }));
-  await screen.findByAltText('Foto da ritagliare');
+  await screen.findByAltText('Photo to crop');
   return onPick;
 }
 const drag = (el: Element, dx: number, dy: number) => {
@@ -32,8 +32,8 @@ const drag = (el: Element, dx: number, dy: number) => {
 describe('Ritaglia la copertina', () => {
   it('il riquadro parte su tutta la foto e «Usa la foto» consegna le dimensioni intere', async () => {
     const onPick = await pick();
-    expect(screen.getByRole('dialog', { name: 'Ritaglia la copertina' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Usa la foto' }));
+    expect(screen.getByRole('dialog', { name: 'Crop the cover' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Use the photo' }));
     await waitFor(() => expect(onPick).toHaveBeenCalledTimes(1));
     expect(sizes.at(-1)).toEqual([400, 600]);
     expect(onPick.mock.calls[0][1]).toBe('c.png');
@@ -44,7 +44,7 @@ describe('Ritaglia la copertina', () => {
     drag(screen.getByTestId('crop-se'), -100, -150); // meta' di larghezza e altezza
     drag(screen.getByTestId('crop-nw'), 20, 30); // x: 0.1, y: 0.1 -> w .4, h .4
     drag(screen.getByTestId('crop-box'), 10, 15);
-    await userEvent.click(screen.getByRole('button', { name: 'Usa la foto' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Use the photo' }));
     await waitFor(() => expect(onPick).toHaveBeenCalled());
     expect(sizes.at(-1)).toEqual([160, 240]);
     expect(drawImage).toHaveBeenLastCalledWith(expect.anything(), 60, 90, 160, 240, 0, 0, 160, 240);
@@ -52,23 +52,23 @@ describe('Ritaglia la copertina', () => {
 
   it('tocchi ripetuti su «Usa la foto» = una sola consegna', async () => {
     const onPick = await pick();
-    await userEvent.tripleClick(screen.getByRole('button', { name: 'Usa la foto' }));
+    await userEvent.tripleClick(screen.getByRole('button', { name: 'Use the photo' }));
     await waitFor(() => expect(onPick).toHaveBeenCalled());
     expect(onPick).toHaveBeenCalledTimes(1);
   });
 
   it('Annulla: nessuna copertina', async () => {
     const onPick = await pick();
-    await userEvent.click(screen.getByRole('button', { name: 'Annulla' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(onPick).not.toHaveBeenCalled();
   });
 
   it('Ruota scambia larghezza e altezza', async () => {
     const onPick = await pick();
-    await userEvent.click(screen.getByRole('button', { name: 'Ruota' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Rotate' }));
     await waitFor(() => expect(sizes).toContainEqual([600, 400]));
-    await userEvent.click(screen.getByRole('button', { name: 'Usa la foto' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Use the photo' }));
     await waitFor(() => expect(onPick).toHaveBeenCalled());
   });
 
@@ -89,8 +89,8 @@ describe('Ritaglia la copertina', () => {
 describe('Ritaglia la copertina: foto che non si carica (#65)', () => {
   it("se l'immagine non si carica mostra l'errore invece del riquadro vuoto", async () => {
     await pick();
-    fireEvent.error(screen.getByAltText('Foto da ritagliare'));
-    expect(await screen.findByRole('alert')).toHaveTextContent("Immagine non leggibile: scegline un'altra.");
+    fireEvent.error(screen.getByAltText('Photo to crop'));
+    expect(await screen.findByRole('alert')).toHaveTextContent("Unreadable image: scegline un'altra.");
     expect(screen.queryByTestId('crop-box')).not.toBeInTheDocument();
   });
 });
