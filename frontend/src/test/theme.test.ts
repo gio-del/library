@@ -21,7 +21,7 @@ function ratio(a: string, b: string) {
   return (x + 0.05) / (y + 0.05);
 }
 
-// [testo, sfondo]: le coppie usate dai componenti
+// [text, background]: the pairs used by the components
 const PAIRS: [string, string][] = [
   ['ink', 'cream'], ['ink', 'paper'], ['ink', 'lilac-soft'], ['ink', 'field'],
   ['muted', 'cream'], ['muted', 'paper'], ['muted', 'lilac-soft'],
@@ -31,8 +31,8 @@ const PAIRS: [string, string][] = [
   ['gold', 'plum'], ['on-gold', 'gold'],
 ];
 
-describe.each([['chiaro', light], ['scuro', dark]] as const)('tema %s', (_n, t) => {
-  it.each(PAIRS)('%s su %s >= 4.5', (fg, bg) => {
+describe.each([['chiaro', light], ['scuro', dark]] as const)('theme %s', (_n, t) => {
+  it.each(PAIRS)('%s on %s >= 4.5', (fg, bg) => {
     const f = fg.startsWith('#') ? fg : t[fg];
     expect(f, fg).toBeDefined();
     expect(t[bg], bg).toBeDefined();
@@ -40,6 +40,6 @@ describe.each([['chiaro', light], ['scuro', dark]] as const)('tema %s', (_n, t) 
   });
 });
 
-it('il tema scuro ridefinisce ogni variabile del tema chiaro', () => {
+it('the dark theme redefines every variable of the light theme', () => {
   expect(Object.keys(dark).sort()).toEqual(Object.keys(light).sort());
 });

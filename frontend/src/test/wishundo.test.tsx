@@ -29,10 +29,10 @@ const open = () => render(<MemoryRouter initialEntries={['/desideri']}><AuthProv
 const titles = () => screen.getAllByRole('listitem').map((li) => li.querySelector('p')?.textContent);
 afterEach(() => vi.unstubAllGlobals());
 
-describe.each([360, 390])('Annulla «Togli» dai desideri a %i px', (w) => {
+describe.each([360, 390])('Undo «Remove» from the wishlist at %i px', (w) => {
   beforeEach(() => { window.innerWidth = w; });
 
-  it('togli, annulla (doppio tocco: una sola richiesta) e il desiderio torna al suo posto', async () => {
+  it('remove, undo (double tap: a single request) and the wish returns to its place', async () => {
     const calls = server();
     open();
     await userEvent.click(await screen.findByRole('button', { name: 'Remove Narnia from your wishlist' }));
@@ -47,7 +47,7 @@ describe.each([360, 390])('Annulla «Togli» dai desideri a %i px', (w) => {
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 
-  it('senza Annulla il desiderio resta tolto', async () => {
+  it('without Undo the wish stays removed', async () => {
     const calls = server();
     open();
     await userEvent.click(await screen.findByRole('button', { name: 'Remove Narnia from your wishlist' }));
@@ -56,7 +56,7 @@ describe.each([360, 390])('Annulla «Togli» dai desideri a %i px', (w) => {
     expect(calls).not.toContain('POST /api/wishlist/restore');
   });
 
-  it('ripristino scaduto: mostra l’errore e la lista non cambia', async () => {
+  it('expired restore: shows the error and the list does not change', async () => {
     server({ status: 404, body: { error: 'Nothing to restore' } });
     open();
     await userEvent.click(await screen.findByRole('button', { name: 'Remove Narnia from your wishlist' }));

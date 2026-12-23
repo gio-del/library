@@ -6,7 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { createGoal } = require('../lib/goal');
 
-test('obiettivo: resta dopo il riavvio e il file corrotto non passa', async () => {
+test('goal: survives a restart and a corrupt file does not pass', async () => {
   const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lib-goal-')), 'dati');
   assert.deepStrictEqual(await createGoal(dir).get(), { goal: null });
   await createGoal(dir).put(24);

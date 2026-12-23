@@ -9,7 +9,7 @@ const { createNotes } = require('../lib/notes');
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'lib-notes-'));
 const disk = (dir, name) => JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'));
 
-test('note: con il file rovinato si riparte dalla copia .bak, che resta buona', async () => {
+test('notes: with a damaged file it starts from the .bak copy, which stays good', async () => {
   for (const broken of ['{rotto', '', 'null', '{"rev":3}']) {
     const dir = tmp();
     const n = createNotes(dir);
@@ -28,7 +28,7 @@ test('note: con il file rovinato si riparte dalla copia .bak, che resta buona', 
   }
 });
 
-test('note: rovinate senza copia, errore e file intatto', async () => {
+test('notes: damaged without a copy, error and file untouched', async () => {
   const dir = tmp();
   fs.writeFileSync(path.join(dir, 'notes.json'), '{rotto');
   const n = createNotes(dir);

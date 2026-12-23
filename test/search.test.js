@@ -31,7 +31,7 @@ const fake = ({ ol, sbn, gb }) => (url) => {
   return new Response('', { status: 404 });
 };
 
-test('risposte valide: candidati validati, ISBN unici, campi dalle fonti', async () => {
+test('valid responses: validated candidates, unique ISBNs, fields from the sources', async () => {
   const r = await searchBooks('Persuasione', 'Austen', fake({ ol: json(olDocs), sbn: json(sbnRecs) }));
   assert.deepStrictEqual(r.map((c) => c.title), ['Persuasione', 'Persuasione', 'Senza ISBN', 'Altro'].filter((_, i) => i !== 1));
   assert.deepStrictEqual(r[0], { isbn: '9788893420938', title: 'Persuasione', authors: ['Jane Austen'], publisher: 'Newton', year: '1817', pages: '250', language: 'Italiano', source: 'openlibrary' });
@@ -39,19 +39,19 @@ test('risposte valide: candidati validati, ISBN unici, campi dalle fonti', async
   assert.deepStrictEqual([other.isbn, other.authors, other.year, other.source], ['', ['Mario Rossi'], '1999', 'sbn']);
 });
 
-test('al massimo 8 candidati', async () => {
+test('at most 8 candidates', async () => {
   const many = { docs: Array.from({ length: 20 }, (_, i) => ({ title: `T${i}` })) };
   assert.strictEqual((await searchBooks('T', '', fake({ ol: json(many), sbn: json({ briefRecords: [] }) }))).length, 8);
 });
 
-test('risposte vuote o malformate: lista vuota', async () => {
+test('empty or malformed responses: empty list', async () => {
   for (const body of [{ docs: [] }, { docs: 'x' }, [], null]) {
     assert.deepStrictEqual(await searchBooks('T', '', fake({ ol: json(body), sbn: json({ briefRecords: 'x' }) })), []);
   }
   assert.deepStrictEqual(await searchBooks('T', '', fake({ ol: new Response('non json'), sbn: new Response('', { status: 500 }) })), []);
 });
 
-test('una fonte giù o in timeout: l’altra risponde; entrambe giù: vuoto', async () => {
+test('one source down or timing out: the other answers; both down: empty', async () => {
   const a = await searchBooks('P', '', fake({ ol: timeout, sbn: json(sbnRecs) }));
   assert.ok(a.length && a.every((c) => c.source === 'sbn'));
   const b = await searchBooks('P', '', fake({ ol: json(olDocs), sbn: new Response('', { status: 503 }) }));
@@ -59,7 +59,7 @@ test('una fonte giù o in timeout: l’altra risponde; entrambe giù: vuoto', as
   assert.deepStrictEqual(await searchBooks('P', '', fake({ ol: timeout, sbn: timeout })), []);
 });
 
-test('GET /api/search: sessione, titolo obbligatorio, candidati', async (t) => {
+test('GET /api/search: session, required title, candidates', async (t) => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lib-srch-'));
   const config = readConfig({ DATA_DIR: dataDir, AUTH_PASSWORD: 'segreto', PORT: '0' });
   const server = createServer({ config, fetchFn: fake({ ol: json(olDocs), sbn: json(sbnRecs), gb: json({ items: [] }) }) });
@@ -75,7 +75,7 @@ test('GET /api/search: sessione, titolo obbligatorio, candidati', async (t) => {
   assert.deepStrictEqual(ok.failed, []);
 });
 
-test('searchBooksDetailed dice quali fonti non hanno risposto', async () => {
+test('searchBooksDetailed tells which sources did not answer', async () => {
   const one = await searchBooksDetailed('P', '', fake({ ol: json({ docs: [] }), sbn: new Response('', { status: 503 }), gb: json({ items: [] }) }));
   assert.deepStrictEqual(one, { results: [], failed: ['sbn'] });
   const none = await searchBooksDetailed('P', '', fake({ ol: json({ docs: [] }), sbn: json({ briefRecords: [] }), gb: json({ items: [] }) }));
@@ -84,21 +84,21 @@ test('searchBooksDetailed dice quali fonti non hanno risposto', async () => {
   assert.deepStrictEqual(all.failed, ['openlibrary', 'sbn', 'googlebooks']);
 });
 
-test('Google Books: unica fonte che trova qualcosa', async () => {
+test('Google Books: the only source that finds something', async () => {
   const r = await searchBooks('Emma', '', fake({ ol: json({ docs: [] }), sbn: json({ briefRecords: [] }), gb: json(gbItems) }));
   assert.deepStrictEqual(r[0], { isbn: '9788806222000', title: 'Emma: romanzo', authors: ['Jane Austen'], publisher: 'Einaudi', year: '2020', pages: '400', language: 'Italiano', source: 'googlebooks' });
   assert.strictEqual(r.length, 2);
   assert.ok(r.every((c) => c.source === 'googlebooks'));
 });
 
-test('Google Books 429 o timeout: restano le altre due fonti', async () => {
+test('Google Books 429 or timeout: the other two sources remain', async () => {
   for (const gb of [() => new Response('', { status: 429 }), timeout]) {
     const r = await searchBooks('P', '', fake({ ol: json(olDocs), sbn: json(sbnRecs), gb }));
     assert.ok(r.length >= 3 && r.every((c) => c.source !== 'googlebooks'));
   }
 });
 
-test('tre fonti: nessun ISBN doppio, al massimo 8', async () => {
+test('three sources: no duplicate ISBN, at most 8', async () => {
   const many = { docs: Array.from({ length: 20 }, (_, i) => ({ title: `T${i}`, isbn: [`97888934209${String(i % 10)}`.slice(0, 13)] })) };
   const r = await searchBooks('T', '', fake({ ol: json(many), sbn: json(sbnRecs), gb: json(gbItems) }));
   assert.ok(r.length <= 8);

@@ -24,8 +24,8 @@ function server(restore: { status: number; body: unknown } = { status: 200, body
 const open = (path: string) => render(<MemoryRouter initialEntries={[path]}><AuthProvider><App /></AuthProvider></MemoryRouter>);
 afterEach(() => vi.unstubAllGlobals());
 
-describe('Annulla l’eliminazione', () => {
-  it('scheda libro: il toast ha «Annulla» e il libro torna in elenco', async () => {
+describe('Undo delete', () => {
+  it('book page: the toast has «Undo» and the book returns to the list', async () => {
     const calls = server();
     open(`/libro/${A.isbn}`);
     await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
@@ -39,7 +39,7 @@ describe('Annulla l’eliminazione', () => {
     expect(await screen.findByRole('link', { name: /Mansfield/ })).toBeInTheDocument();
   });
 
-  it('selezione multipla: un solo «Annulla» rimette tutti', async () => {
+  it('multiple selection: a single «Undo» puts them all back', async () => {
     const calls = server({ status: 200, body: { books: [A, B], skipped: [] } });
     open('/libreria');
     await userEvent.click(await screen.findByRole('button', { name: 'Select' }));
@@ -56,7 +56,7 @@ describe('Annulla l’eliminazione', () => {
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 
-  it('ripristino tardivo: mostra l’errore del server', async () => {
+  it('late restore: shows the server error', async () => {
     server({ status: 404, body: { error: 'Nothing to restore' } });
     open('/libreria');
     await userEvent.click(await screen.findByRole('button', { name: 'Select' }));

@@ -39,8 +39,8 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe('lettura dalla foto', () => {
-  it('nel modulo a mano il pulsante compare solo con una copertina e riempie solo i campi vuoti', async () => {
+describe('reading from a photo', () => {
+  it('in the manual form the button appears only with a cover and fills only empty fields', async () => {
     const calls = server();
     const { container } = open('/scansiona/manuale');
     await screen.findByLabelText('Title (required)');
@@ -50,12 +50,12 @@ describe('lettura dalla foto', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Read data from photo' }));
     expect(await screen.findByLabelText('Title (required) (from photo)')).toHaveValue('Il nome della rosa');
     expect(screen.getByLabelText('Authors (comma separated) (from photo)')).toHaveValue('Umberto Eco');
-    expect(screen.getByLabelText('Publisher')).toHaveValue('Il mio'); // già compilato: intatto
+    expect(screen.getByLabelText('Publisher')).toHaveValue('Il mio'); // already filled: untouched
     expect(screen.getByText(/Check and press «Save»/)).toBeInTheDocument();
-    expect(calls.some((c) => c.startsWith('POST /api/books'))).toBe(false); // non salva da solo
+    expect(calls.some((c) => c.startsWith('POST /api/books'))).toBe(false); // does not save by itself
   });
 
-  it('tocchi ripetuti sul pulsante fanno una sola richiesta', async () => {
+  it('repeated taps on the button make a single request', async () => {
     let release: (r: Response) => void = () => {};
     const calls = server({ read: () => new Promise<Response>((r) => { release = r; }) });
     const { container } = open('/scansiona/manuale');
@@ -70,7 +70,7 @@ describe('lettura dalla foto', () => {
     expect(calls.filter((c) => c === 'POST /api/cover-read')).toHaveLength(1);
   });
 
-  it('mostra gli errori in italiano', async () => {
+  it('shows the errors', async () => {
     server({ read: async () => new Response(JSON.stringify({ error: 'The reading took too long' }), { status: 504 }) });
     const { container } = open('/scansiona/manuale');
     await screen.findByLabelText('Title (required)');
@@ -80,7 +80,7 @@ describe('lettura dalla foto', () => {
     expect(screen.getByLabelText('Title (required)')).toHaveValue('');
   });
 
-  it('senza la funzione attiva il pulsante non c’è', async () => {
+  it('without the feature the button is not there', async () => {
     server({ coverRead: false });
     const { container } = open('/scansiona/manuale');
     await screen.findByLabelText('Title (required)');
@@ -89,7 +89,7 @@ describe('lettura dalla foto', () => {
     expect(screen.queryByRole('button', { name: 'Read data from photo' })).not.toBeInTheDocument();
   });
 
-  it('nella scheda, in modifica, riempie solo i campi vuoti', async () => {
+  it('editing on the book page, fills only empty fields', async () => {
     const calls = server();
     open('/libro/9780306406157');
     expect(screen.queryByRole('button', { name: 'Read data from photo' })).not.toBeInTheDocument();

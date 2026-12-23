@@ -14,14 +14,14 @@ function mockCamera(gum: () => Promise<unknown>) {
 
 afterEach(() => { Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: undefined }); });
 
-describe('Scatta ora', () => {
-  it('offre galleria e fotocamera', () => {
+describe('Take a photo', () => {
+  it('offers gallery and camera', () => {
     render(<CoverPicker onPick={() => {}} />);
     expect(screen.getByText('Choose from gallery')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Take a photo/ })).toBeInTheDocument();
   });
 
-  it('doppio tocco su Scatta = una foto; Usa questa foto consegna e spegne la fotocamera', async () => {
+  it('double tap on Take = one photo; Use this photo delivers it and turns the camera off', async () => {
     const t = track();
     mockCamera(async () => ({ getTracks: () => [t], getVideoTracks: () => [t] }));
     const onPick = vi.fn();
@@ -38,7 +38,7 @@ describe('Scatta ora', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
-  it('Rifai riaccende la fotocamera', async () => {
+  it('Retake turns the camera on again', async () => {
     const t = track();
     mockCamera(async () => ({ getTracks: () => [t], getVideoTracks: () => [t] }));
     render(<CoverPicker onPick={() => {}} />);
@@ -49,7 +49,7 @@ describe('Scatta ora', () => {
     expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledTimes(2);
   });
 
-  it('chiudere il foglio spegne il flusso', async () => {
+  it('closing the sheet stops the stream', async () => {
     const t = track();
     mockCamera(async () => ({ getTracks: () => [t], getVideoTracks: () => [t] }));
     const onPick = vi.fn();
@@ -61,7 +61,7 @@ describe('Scatta ora', () => {
     expect(onPick).not.toHaveBeenCalled();
   });
 
-  it('permesso negato: messaggio chiaro e galleria ancora disponibile', async () => {
+  it('permission denied: clear message and gallery still available', async () => {
     mockCamera(async () => { throw new DOMException('no', 'NotAllowedError'); });
     render(<CoverPicker onPick={() => {}} />);
     await userEvent.click(screen.getByRole('button', { name: /Take a photo/ }));
@@ -70,7 +70,7 @@ describe('Scatta ora', () => {
     expect(screen.getByText('Choose from gallery')).toBeInTheDocument();
   });
 
-  it('senza fotocamera: messaggio chiaro', async () => {
+  it('without a camera: clear message', async () => {
     render(<CoverPicker onPick={() => {}} />);
     await userEvent.click(screen.getByRole('button', { name: /Take a photo/ }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/gallery/);

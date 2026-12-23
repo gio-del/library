@@ -33,14 +33,14 @@ const open = (path = '/desideri') => render(<MemoryRouter initialEntries={[path]
 const shared = `/desideri?${new URLSearchParams({ title: 'Dune', text: `Guarda ${LINK}` })}`;
 afterEach(() => vi.unstubAllGlobals());
 
-it('il manifest offre «Condividi → Libreria» con i parametri letti dai Desideri', () => {
+it('the manifest offers «Share → Library» with the parameters read by the Wishlist', () => {
   expect((JSON.parse(manifest) as { share_target: unknown }).share_target).toEqual({ action: '/desideri', method: 'GET', params: { title: 'title', text: 'text', url: 'url' } });
 });
 
-describe.each([360, 390])('desideri da un link di Amazon a %i px', (w) => {
+describe.each([360, 390])('wishlist from an Amazon link at %i px', (w) => {
   beforeEach(() => { window.innerWidth = w; });
 
-  it('incolla e tocca due volte: una sola richiesta, il libro compare', async () => {
+  it('paste and tap twice: a single request, the book appears', async () => {
     const sent = server();
     open();
     await userEvent.type(await screen.findByLabelText('Paste the Amazon link'), LINK);
@@ -52,7 +52,7 @@ describe.each([360, 390])('desideri da un link di Amazon a %i px', (w) => {
     expect((screen.getByLabelText('Paste the Amazon link') as HTMLInputElement).value).toBe('');
   });
 
-  it('link rifiutato: messaggio sotto il campo, nessun desiderio', async () => {
+  it('rejected link: message under the field, no wish', async () => {
     server({ error: 'This is not an Amazon link' });
     open();
     await userEvent.type(await screen.findByLabelText('Paste the Amazon link'), 'ciao');
@@ -61,7 +61,7 @@ describe.each([360, 390])('desideri da un link di Amazon a %i px', (w) => {
     expect(screen.queryByRole('listitem')).toBeNull();
   });
 
-  it('condivisione ricevuta: aggiunge subito, una volta sola', async () => {
+  it('share received: adds at once, only once', async () => {
     const sent = server();
     open(shared);
     await screen.findByText('Added to your wishlist');
@@ -69,7 +69,7 @@ describe.each([360, 390])('desideri da un link di Amazon a %i px', (w) => {
     expect(sent).toEqual([`Dune Guarda ${LINK}`]);
   });
 
-  it('condivisione senza sessione: prima il login, poi il libro entra', async () => {
+  it('share without a session: login first, then the book is added', async () => {
     const sent = server({ authenticated: false });
     open(shared);
     await userEvent.type(await screen.findByLabelText('Password'), 'x');

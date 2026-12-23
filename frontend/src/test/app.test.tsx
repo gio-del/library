@@ -31,13 +31,13 @@ const open = (path: string) => render(<MemoryRouter initialEntries={[path]}><Aut
 afterEach(() => { vi.unstubAllGlobals(); localStorage.clear(); });
 
 describe('app', () => {
-  it('senza sessione mostra l’accesso', async () => {
+  it('without a session it shows the sign-in', async () => {
     server({ 'GET /api/auth/status': { authenticated: false } });
     open('/libreria');
     expect(await screen.findByRole('button', { name: 'Sign in' })).toBeInTheDocument();
   });
 
-  it('il fregio di stelle e lune c\u2019è in ogni schermata ed è decorativo', async () => {
+  it('the frieze of stars and moons is on every screen and is decorative', async () => {
     server({ 'GET /api/auth/status': { authenticated: false } });
     const { unmount } = open('/libreria');
     await screen.findByRole('button', { name: 'Sign in' });
@@ -52,7 +52,7 @@ describe('app', () => {
     }
   });
 
-  it('il titolo riporta alla Libreria e azzera ricerca e filtri', async () => {
+  it('the title goes back to the Library and resets search and filters', async () => {
     server();
     open('/libreria');
     const search = await screen.findByRole('searchbox', { name: 'Search the library' });
@@ -65,7 +65,7 @@ describe('app', () => {
     expect(await screen.findByRole('searchbox', { name: 'Search the library' })).toBeInTheDocument();
   });
 
-  it('tornando dalla scheda di un libro la Libreria ricorda ricerca, filtri e posizione; il titolo azzera', async () => {
+  it('coming back from a book page the Library remembers search, filters and position; the title resets', async () => {
     server();
     open('/libreria');
     await userEvent.type(await screen.findByRole('searchbox', { name: 'Search the library' }), 'narnia');
@@ -88,7 +88,7 @@ describe('app', () => {
     delete (window as { scrollY?: number }).scrollY;
   });
 
-  it('il logo apre un dialogo, che si chiude con X, Esc e tocco fuori', async () => {
+  it('the logo opens a dialog that closes with X, Esc and outside tap', async () => {
     server();
     open('/libreria');
     const logo = await screen.findByRole('button', { name: 'Show the logo enlarged' });
@@ -106,7 +106,7 @@ describe('app', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('la copertina nella scheda si ingrandisce e si chiude con X, Esc e tocco fuori', async () => {
+  it('the cover on the book page enlarges and closes with X, Esc and outside tap', async () => {
     server();
     open('/libro/9780306406157');
     const cover = await screen.findByRole('button', { name: 'Enlarge the cover' });
@@ -124,14 +124,14 @@ describe('app', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('senza copertina la scheda non ha il pulsante di ingrandimento', async () => {
+  it('without a cover the book page has no enlarge button', async () => {
     server({ 'GET /api/books': [{ isbn: '9780306406188', title: 'Senza', authors: [], genres: ['Narrativa'] }] });
     open('/libro/9780306406188');
     await screen.findByRole('heading', { level: 2, name: 'Senza' });
     expect(screen.queryByRole('button', { name: 'Enlarge the cover' })).toBeNull();
   });
 
-  it('la barra in basso ha tre voci e segna quella corrente', async () => {
+  it('the bottom bar has three entries and marks the current one', async () => {
     server();
     open('/libreria');
     const nav = await screen.findByRole('navigation', { name: 'Sections' });
@@ -142,7 +142,7 @@ describe('app', () => {
     expect(links[1]).toHaveAttribute('aria-current', 'page');
   });
 
-  it('la schermata Libreria non ha più i bottoni larghi di Gestione', async () => {
+  it('the Library screen no longer has the wide management buttons', async () => {
     server();
     open('/libreria');
     await screen.findByText('Mansfield Park');
@@ -150,7 +150,7 @@ describe('app', () => {
     expect(screen.queryByRole('button', { name: /Look up the data again/ })).not.toBeInTheDocument();
   });
 
-  it('i chip di stato restringono l’elenco e contano', async () => {
+  it('the status chips narrow the list and count', async () => {
     server();
     open('/libreria');
     expect(await screen.findByText('Mansfield Park')).toBeInTheDocument();
@@ -159,7 +159,7 @@ describe('app', () => {
     expect(screen.getByText('Narnia')).toBeInTheDocument();
   });
 
-  it('la ricerca trova per titolo e autore, senza badare agli accenti', async () => {
+  it('search finds by title and author, ignoring accents', async () => {
     server();
     open('/libreria');
     await screen.findByText('Mansfield Park');
@@ -170,7 +170,7 @@ describe('app', () => {
     expect(screen.getByText('Mansfield Park')).toBeInTheDocument();
   });
 
-  it('la ricerca copre le note, si combina con i filtri e dice quando non trova nulla', async () => {
+  it('search covers notes, combines with filters and says when it finds nothing', async () => {
     server({ 'GET /api/books': [...BOOKS, { isbn: '9780306406171', title: 'Sapiens', authors: ['Harari'], notes: 'Copertina blu, perché no', cover: 'c.jpg' }] });
     open('/libreria');
     await screen.findByText('Mansfield Park');
@@ -186,7 +186,7 @@ describe('app', () => {
     expect(screen.getByRole('searchbox')).toHaveValue('');
   });
 
-  it('il filtro «Da completare» mostra i libri con dati mancanti, si combina con gli altri e si toglie dal chip', async () => {
+  it('the «Incomplete» filter shows books with missing data, combines with others and is removed from the chip', async () => {
     const full = { cover: 'c.jpg', publisher: 'Einaudi', year: '2001' };
     server({ 'GET /api/books': [
       { isbn: '9780306406157', title: 'Completo', authors: ['Rossi'], ...full },
@@ -215,7 +215,7 @@ describe('app', () => {
     expect(screen.queryByTestId('filter-dot')).not.toBeInTheDocument();
   });
 
-  it('il foglio Filtri sceglie il genere, mostra il puntino e si azzera', async () => {
+  it('the Filters sheet picks the genre, shows the dot and resets', async () => {
     server({ 'GET /api/books': [...BOOKS, { isbn: '9780306406171', title: 'Sapiens', authors: ['Harari'], genres: ['Saggio'], cover: 'c.jpg' }] });
     open('/libreria');
     await screen.findByText('Mansfield Park');
@@ -230,7 +230,7 @@ describe('app', () => {
     expect(screen.queryByTestId('filter-dot')).not.toBeInTheDocument();
   });
 
-  it('a 390 px nessuna riga dei filtri scorre e il genere attivo è una chip che va a capo', async () => {
+  it('at 390 px no filter row scrolls and the active genre is a wrapping chip', async () => {
     window.innerWidth = 390;
     server({ 'GET /api/books': [...BOOKS, { isbn: '9780306406171', title: 'Sapiens', authors: ['Harari'], genres: ['Saggio'], cover: 'c.jpg' }] });
     const { container } = open('/libreria');
@@ -248,7 +248,7 @@ describe('app', () => {
     expect(screen.queryByTestId('active-filters')).not.toBeInTheDocument();
   });
 
-  it('il foglio Filtri ordina la lista per titolo e autore e si azzera', async () => {
+  it('the Filters sheet sorts the list by title and author and resets', async () => {
     window.innerWidth = 390;
     server({ 'GET /api/books': [
       { isbn: '9780306406157', title: 'Mansfield Park', authors: ['Jane Austen'], cover: 'a.jpg', added: '2026-01-01' },
@@ -282,7 +282,7 @@ describe('app', () => {
     expect(within(await screen.findByRole('group', { name: 'Sort by' })).getByRole('button', { name: 'Author A→Z' })).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('il foglio Filtri ordina per data di lettura e per anno, con i libri senza valore in fondo', async () => {
+  it('the Filters sheet sorts by read date and year, books without value last', async () => {
     window.innerWidth = 390;
     server({ 'GET /api/books': [
       { isbn: '9780306406157', title: 'Alfa', authors: ['A'], cover: 'a.jpg', added: '2026-01-01', read: true, readAt: '2026-01-10', year: 1999 },
@@ -306,7 +306,7 @@ describe('app', () => {
     expect(titles()[0]).toContain('Alfa');
   });
 
-  it('il foglio Filtri ordina per voto e filtra per voto minimo con chip', async () => {
+  it('the Filters sheet sorts by rating and filters by minimum rating with a chip', async () => {
     window.innerWidth = 360;
     server({ 'GET /api/books': [
       { isbn: '9780306406157', title: 'Mansfield Park', authors: ['Jane Austen'], cover: 'a.jpg', added: '2026-03-01' },
@@ -332,7 +332,7 @@ describe('app', () => {
     expect(screen.queryByTestId('active-filters')).not.toBeInTheDocument();
   });
 
-  it('il foglio Filtri filtra per collana, la ricerca la trova e il chip la toglie', async () => {
+  it('the Filters sheet filters by series, search finds it and the chip removes it', async () => {
     window.innerWidth = 360;
     server({ 'GET /api/books': [
       { isbn: '9780306406157', title: 'Mansfield Park', authors: ['Jane Austen'], cover: 'a.jpg', added: '2026-03-01' },
@@ -363,7 +363,7 @@ describe('app', () => {
     expect(screen.queryByTestId('active-filters')).not.toBeInTheDocument();
   });
 
-  it('il foglio Filtri filtra per lingua ed editore, con chip e azzeramento', async () => {
+  it('the Filters sheet filters by language and publisher, with chips and reset', async () => {
     window.innerWidth = 360;
     server({ 'GET /api/books': [
       { isbn: '9780306406157', title: 'Mansfield Park', authors: ['Austen'], cover: 'a.jpg', added: '2026-03-01', language: 'en', publisher: 'Penguin' },
@@ -392,7 +392,7 @@ describe('app', () => {
     expect(screen.queryByTestId('active-filters')).not.toBeInTheDocument();
   });
 
-  it('con un solo valore di lingua o editore le sezioni non compaiono', async () => {
+  it('with a single language or publisher value the sections do not appear', async () => {
     server({ 'GET /api/books': [
       { isbn: '9780306406157', title: 'Mansfield Park', authors: ['Austen'], cover: 'a.jpg', language: 'it', publisher: 'Penguin' },
       { isbn: '9780306406164', title: 'Il leone', authors: ['Lewis'], cover: 'b.jpg', language: 'IT', publisher: 'penguin' },
@@ -405,7 +405,7 @@ describe('app', () => {
     expect(screen.queryByRole('group', { name: 'Publisher' })).not.toBeInTheDocument();
   });
 
-  it('senza libri con collana il foglio Filtri non mostra la sezione Collana', async () => {
+  it('without books in a series the Filters sheet has no Series section', async () => {
     server();
     open('/libreria');
     await screen.findByText('Mansfield Park');
@@ -414,7 +414,7 @@ describe('app', () => {
     expect(screen.queryByRole('group', { name: 'Series' })).not.toBeInTheDocument();
   });
 
-  it('Gestione chiede conferma e poi rilegge i generi', async () => {
+  it('management asks for confirmation and then re-reads genres', async () => {
     const calls = server({ 'POST /api/books/classify': { books: [{ ...BOOKS[0], genres: ['Classici'] }], changed: 1 } });
     open('/libreria');
     await screen.findByText('Mansfield Park');
@@ -425,7 +425,7 @@ describe('app', () => {
     expect(await screen.findByText('Genres updated on 1 books')).toBeInTheDocument();
   });
 
-  it('Gestione: esporta come allegato e importa un file con il riepilogo', async () => {
+  it('management: exports as attachment and imports a file with a summary', async () => {
     const calls = server({ 'POST /api/books/import': { added: 2, skipped: 1, invalid: 0 } });
     open('/libreria');
     await screen.findByText('Mansfield Park');
@@ -439,7 +439,7 @@ describe('app', () => {
     expect(calls.filter((c) => c === 'POST /api/books/import').length).toBe(1);
   });
 
-  it('Gestione: «Esporta copertine» è un allegato da 44px e l\'import del file dice l\'esito', async () => {
+  it('management: «Export covers» is a 44px attachment and importing the file reports the outcome', async () => {
     server({ 'POST /api/books/import': { covers: 2, skipped: 1 } });
     open('/libreria');
     await screen.findByText('Mansfield Park');
@@ -454,7 +454,7 @@ describe('app', () => {
     expect(await screen.findByText('Restored 2 covers, skipped 1')).toBeInTheDocument();
   });
 
-  it('Gestione: dopo l\'importazione dice quanti desideri sono stati aggiunti', async () => {
+  it('management: after import it says how many wishes were added', async () => {
     server({ 'POST /api/books/import': { added: 0, skipped: 0, invalid: 0, wishlistAdded: 2 } });
     open('/libreria');
     await screen.findByText('Mansfield Park');
@@ -465,7 +465,7 @@ describe('app', () => {
     expect(await screen.findByText('Added 0 books, skipped 0, 2 wishes')).toBeInTheDocument();
   });
 
-  it('Gestione: l\'importazione ripristina le note e la pagina Note aperta le rilegge', async () => {
+  it('management: import restores the notes and the open Notes page reloads them', async () => {
     const routes: Record<string, unknown> = { 'GET /api/notes': { text: '', rev: 0, history: [] }, 'POST /api/books/import': { added: 0, skipped: 0, invalid: 0, wishlistAdded: 0, notes: 'restored', goal: 'kept' } };
     const calls = server(routes);
     open('/note');
@@ -481,7 +481,7 @@ describe('app', () => {
     expect(calls.some((c) => c === 'PUT /api/notes')).toBe(false);
   });
 
-  it('Gestione apre le Statistiche, con i numeri della Libreria e il ritorno', async () => {
+  it('management opens Statistics, with the Library numbers and the way back', async () => {
     server();
     open('/libreria');
     await screen.findByText('Mansfield Park');
@@ -495,7 +495,7 @@ describe('app', () => {
     expect(await screen.findByText('Mansfield Park')).toBeInTheDocument();
   });
 
-  it('Statistiche: gli autori con più libri, il tocco apre la Libreria filtrata', async () => {
+  it('Statistics: authors with most books, a tap opens the filtered Library', async () => {
     server({ 'GET /api/books': [
       { isbn: '9780306406157', title: 'Mansfield Park', authors: ['Jane Austen'], cover: 'a.jpg', read: true },
       { isbn: '9780306406164', title: 'Emma', authors: ['Jane Austen'], cover: 'b.jpg' },
@@ -510,7 +510,7 @@ describe('app', () => {
     expect(screen.queryByText('Dune')).toBeNull();
   });
 
-  it('Statistiche: senza autori con 2 libri la sezione Autori non compare', async () => {
+  it('Statistics: without authors with 2 books the Authors section does not appear', async () => {
     server();
     open('/statistiche');
     await screen.findByRole('heading', { name: 'Statistics' });
@@ -518,7 +518,7 @@ describe('app', () => {
     expect(screen.queryByRole('heading', { name: 'Authors' })).toBeNull();
   });
 
-  it('Statistiche: lingue ed editori, nascosti senza dati', async () => {
+  it('Statistics: languages and publishers, hidden without data', async () => {
     server({ 'GET /api/books': [
       { ...BOOKS[0], language: 'Italiano', publisher: 'Einaudi' },
       { ...BOOKS[1], language: 'italiano', publisher: ' EINAUDI' },
@@ -530,7 +530,7 @@ describe('app', () => {
     expect(screen.getByRole('img', { name: 'Einaudi: 2' })).toBeInTheDocument();
   });
 
-  it('Statistiche: senza lingua né editore i blocchi non compaiono', async () => {
+  it('Statistics: without language or publisher the blocks do not appear', async () => {
     server({ 'GET /api/books': [{ ...BOOKS[0], language: '', publisher: '' }] });
     open('/statistiche');
     await screen.findByRole('progressbar', { name: 'Books read' });
@@ -538,13 +538,13 @@ describe('app', () => {
     expect(screen.queryByRole('heading', { name: 'Top publishers' })).toBeNull();
   });
 
-  it('Statistiche con libreria vuota mostra un messaggio', async () => {
+  it('Statistics with an empty library shows a message', async () => {
     server({ 'GET /api/books': [] });
     open('/statistiche');
     expect(await screen.findByText(/The library is empty/)).toBeInTheDocument();
   });
 
-  it('Gestione: un file che non è JSON dà un errore e non chiama il server', async () => {
+  it('management: a file that is not JSON gives an error and does not call the server', async () => {
     const calls = server();
     open('/libreria');
     await screen.findByText('Mansfield Park');
@@ -553,7 +553,7 @@ describe('app', () => {
     expect(calls.some((c) => c.startsWith('POST'))).toBe(false);
   });
 
-  it('un doppio tocco su «Segna come letto» manda una sola richiesta', async () => {
+  it('a double tap on «Mark as read» sends a single request', async () => {
     const calls = server({ 'PATCH /api/books/9780306406157': { book: { ...BOOKS[0], read: true } } });
     open('/libro/9780306406157');
     const btn = await screen.findByRole('button', { name: 'Mark as read' });
@@ -562,7 +562,7 @@ describe('app', () => {
     expect(calls.filter((c) => c.startsWith('PATCH')).length).toBe(1);
   });
 
-  it('scheda: il voto compare solo se letto, si cambia, si azzera; la data parte da oggi', async () => {
+  it('book page: rating shows only if read, changes, clears; the date starts as today', async () => {
     const calls: string[] = [];
     const bodies: unknown[] = [];
     const today = todayIso();
@@ -588,7 +588,7 @@ describe('app', () => {
     await waitFor(() => expect(bodies[1]).toEqual({ rating: 4 }));
   });
 
-  it('scheda: un libro non letto non mostra il voto', async () => {
+  it('book page: an unread book shows no rating', async () => {
     server();
     open('/libro/9780306406157');
     await screen.findByRole('button', { name: 'Mark as read' });
@@ -596,7 +596,7 @@ describe('app', () => {
     expect(screen.queryByLabelText('Finished reading on')).toBeNull();
   });
 
-  it('scheda: toccare la stella del voto attuale lo azzera', async () => {
+  it('book page: tapping the current rating’s star clears it', async () => {
     const bodies: unknown[] = [];
     server({ 'GET /api/books': [{ ...BOOKS[1], rating: 3, readAt: '2026-10-01' }] });
     const base = fetch as unknown as (u: string, i?: RequestInit) => Promise<Response>;
@@ -612,7 +612,7 @@ describe('app', () => {
     await waitFor(() => expect(bodies).toEqual([{ rating: null }]));
   });
 
-  it('Statistiche: media dei voti e letti per mese', async () => {
+  it('Statistics: average rating and read per month', async () => {
     const d = todayIso();
     server({ 'GET /api/books': [{ ...BOOKS[1], rating: 4, readAt: d }, { ...BOOKS[0], read: true, rating: 5, readAt: d }] });
     open('/statistiche');
@@ -621,7 +621,7 @@ describe('app', () => {
     expect(screen.getAllByRole('img', { name: /: 2$/ }).length).toBeGreaterThan(0);
   });
 
-  it('Statistiche: obiettivo annuale da impostare, con barra e conteggio dell’anno', async () => {
+  it('Statistics: yearly goal to set, with bar and count for the year', async () => {
     const d = todayIso();
     const old = `${Number(d.slice(0, 4)) - 1}-06-01`;
     server({
@@ -644,7 +644,7 @@ describe('app', () => {
     expect(screen.getByRole('button', { name: /Edit goal/ })).toBeInTheDocument();
   });
 
-  it('eliminare un libro passa da una conferma e torna all’elenco', async () => {
+  it('deleting a book goes through a confirmation and returns to the list', async () => {
     const calls = server({ 'DELETE /api/books/9780306406157': {} });
     open('/libro/9780306406157');
     await userEvent.click(await screen.findByRole('button', { name: /Delete/ }));
@@ -655,7 +655,7 @@ describe('app', () => {
     expect(calls.filter((c) => c.startsWith('DELETE')).length).toBe(1);
   });
 
-  it('il modulo a mano mostra l’errore sotto il campo e non invia', async () => {
+  it('the manual form shows the error under the field and does not send', async () => {
     const calls = server();
     open('/scansiona/manuale');
     await userEvent.click(await screen.findByRole('button', { name: 'Save' }));
@@ -664,7 +664,7 @@ describe('app', () => {
     expect(calls.some((c) => c.startsWith('POST'))).toBe(false);
   });
 
-  it('il filtro «Da classificare» compare solo se c’è un libro senza genere', async () => {
+  it('the «Unclassified» filter appears only if there is a book without genre', async () => {
     server();
     open('/libreria');
     await screen.findByText('Mansfield Park');
@@ -672,7 +672,7 @@ describe('app', () => {
     expect(screen.queryByRole('button', { name: /Unclassified/ })).not.toBeInTheDocument();
   });
 
-  it('i libri senza genere (o con «Altro») si trovano in «Da classificare»', async () => {
+  it('books without genre (or with «Altro») are under «Unclassified»', async () => {
     server({ 'GET /api/books': [...BOOKS, { isbn: '9780306406171', title: 'Threshing Day', authors: [], genres: ['Altro'], cover: 'c.jpg' }] });
     open('/libreria');
     await screen.findByText('Threshing Day');
@@ -683,7 +683,7 @@ describe('app', () => {
     expect(screen.queryByText('Mansfield Park')).not.toBeInTheDocument();
   });
 
-  it('dalla scheda si scelgono a mano più generi e si salvano', async () => {
+  it('several genres are picked by hand on the book page and saved', async () => {
     const book = { isbn: '9780306406171', title: 'Threshing Day', authors: [], genres: [] as string[] };
     const sent: unknown[] = [];
     const calls = server({ 'GET /api/books': [book], 'PATCH /api/books/9780306406171': { book: { ...book, genres: ['Fantasy', 'Romantasy'] } } });
@@ -701,7 +701,7 @@ describe('app', () => {
   });
   const CAND = { isbn: '9788893420938', title: 'Persuasione', authors: ['Jane Austen'], publisher: 'Newton', year: '2019', pages: '250', language: 'Italiano', source: 'sbn' };
 
-  it('«Aggiungi a mano»: la ricerca online compila solo i campi vuoti, anche con tocchi ripetuti', async () => {
+  it('«Add by hand»: online search fills only empty fields, even with repeated taps', async () => {
     window.innerWidth = 390;
     const calls = server({ 'GET /api/search?title=Persuasione&author=': { candidates: [CAND, { ...CAND, isbn: '', title: 'Altro' }] } });
     open('/scansiona/manuale');
@@ -723,7 +723,7 @@ describe('app', () => {
     expect(calls.some((c) => c.startsWith('POST'))).toBe(false);
   });
 
-  it('la ricerca online senza risultati lascia i campi vuoti', async () => {
+  it('online search without results leaves the fields empty', async () => {
     server({ 'GET /api/search?title=Zzz&author=': { candidates: [] } });
     open('/scansiona/manuale');
     await userEvent.type(await screen.findByLabelText('Title (required)'), 'Zzz');
@@ -732,7 +732,7 @@ describe('app', () => {
     expect(screen.getByLabelText(/^Year/)).toHaveValue('');
   });
 
-  it('la ricerca online dice quale fonte non ha risposto, a telefono', async () => {
+  it('online search tells which source did not answer, on a phone', async () => {
     window.innerWidth = 390;
     server({ 'GET /api/search?title=Zzz&author=': { candidates: [], failed: ['sbn'] } });
     open('/scansiona/manuale');
@@ -743,7 +743,7 @@ describe('app', () => {
     expect(screen.queryByText(/No results/)).not.toBeInTheDocument();
   });
 
-  it('con risultati parziali la ricerca online li mostra e indica la fonte mancante', async () => {
+  it('with partial results online search shows them and names the missing source', async () => {
     window.innerWidth = 390;
     server({ 'GET /api/search?title=Persuasione&author=': { candidates: [CAND], failed: ['openlibrary'] } });
     open('/scansiona/manuale');
@@ -754,7 +754,7 @@ describe('app', () => {
     expect(within(sheet).getByText('No answer from: Open Library.')).toBeInTheDocument();
   });
 
-  it('nella scheda in modifica la ricerca online riempie i vuoti e prende i generi', async () => {
+  it('editing on the book page, online search fills the blanks and takes the genres', async () => {
     const book = { isbn: '9780306406171', title: 'Persuasione', authors: [] as string[], publisher: 'Già qui', genres: [] as string[] };
     server({ 'GET /api/books': [book], 'GET /api/search?title=Persuasione&author=': { candidates: [CAND] }, 'GET /api/lookup/9788893420938': { genres: ['Narrativa'] } });
     open('/libro/9780306406171');
@@ -767,9 +767,9 @@ describe('app', () => {
     expect(screen.getByLabelText(/^Pages/)).toHaveValue('250');
   });
 
-  // jsdom non calcola il layout: il controllo guarda la pila di sovrapposizione. Un elemento con z-index
-  // nel contenuto di una schermata deve stare dentro un contesto isolato (isolate), altrimenti può
-  // finire sopra la barra fissa dei filtri (z-10) e delle intestazioni quando si scorre.
+  // jsdom computes no layout: the check looks at the stacking order. An element with z-index
+  // in a screen's content must be inside an isolated context (isolate), otherwise it may
+  // end up over the fixed filter bar (z-10) and the headers when scrolling.
   function sfuggeAllaPila(root: HTMLElement) {
     const z = /(^|\s)-?z-(\d+)(\s|$)/;
     return [...root.querySelectorAll('[class]')].filter((el) => {
@@ -783,7 +783,7 @@ describe('app', () => {
     });
   }
 
-  it.each([360, 390])('a %i px il badge non finisce sopra la barra dei filtri, con e senza filtri, anche toccando di continuo', async (w) => {
+  it.each([360, 390])('at %i px the badge does not go over the filter bar, with and without filters, even tapping repeatedly', async (w) => {
     window.innerWidth = w;
     server({ 'GET /api/books': [...BOOKS, { isbn: '9780306406171', title: 'Sapiens', authors: ['Harari'], genres: ['Saggio'], cover: 'c.jpg' }] });
     const { container } = open('/libreria');
@@ -810,7 +810,7 @@ describe('app', () => {
     expect(sfuggeAllaPila(container)).toEqual([]);
   });
 
-  it('Scansiona e Note non hanno elementi con z-index fuori da un contesto isolato', async () => {
+  it('Scan and Notes have no z-index elements outside an isolated context', async () => {
     server();
     for (const path of ['/scansiona', '/note']) {
       const r = open(path);
@@ -819,7 +819,7 @@ describe('app', () => {
       r.unmount();
     }
   });
-  it.each([360, 390])('desideri a %i px: dalla scansione, rimozione e passaggio in libreria, anche toccando di continuo', async (w) => {
+  it.each([360, 390])('wishlist at %i px: from scanning, removal and move to library, even tapping repeatedly', async (w) => {
     window.innerWidth = w;
     const NEW = { isbn: '9780804429573', title: 'Dune', authors: ['Frank Herbert'], cover: null };
     let wish: typeof NEW[] = [];
@@ -846,12 +846,12 @@ describe('app', () => {
     await userEvent.dblClick(put);
     expect(await screen.findByText('Added to your wishlist')).toBeInTheDocument();
     expect(calls.filter((c) => c === 'POST /api/wishlist')).toHaveLength(1);
-    // riscansionando, il verdetto lo dice
+    // scanning again, the verdict says so
     await userEvent.clear(box);
     await userEvent.type(box, `${NEW.isbn}{Enter}`);
     expect(await screen.findByText('It is on your wishlist')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add to wishlist' })).not.toBeInTheDocument();
-    // Gestione > Desideri: rimuovere
+    // management > Wishlist: remove
     await userEvent.click(screen.getByRole('button', { name: 'More' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: /Wishlist/ }));
     expect(await screen.findByRole('heading', { name: 'Wishlist' })).toBeInTheDocument();
@@ -859,7 +859,7 @@ describe('app', () => {
     expect(screen.getByText('Frank Herbert')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Remove Dune from your wishlist' }));
     expect(await screen.findByText(/Your wishlist is empty/)).toBeInTheDocument();
-    // spostare in libreria
+    // move to library
     wish = [NEW];
     await userEvent.click(screen.getByRole('button', { name: 'Back' }));
     await userEvent.click(await screen.findByRole('button', { name: 'More' }));
@@ -870,7 +870,7 @@ describe('app', () => {
     expect(calls.filter((c) => c === 'POST /api/books')).toHaveLength(1);
   });
 
-  it.each([360, 390])('altra edizione a %i px: avviso, Aggiungi comunque una volta sola, Apri quello che hai', async (w) => {
+  it.each([360, 390])('another edition at %i px: warning, Add anyway only once, Open the one you have', async (w) => {
     window.innerWidth = w;
     const NEW = { isbn: '9780804429573', title: 'MANSFIELD park', authors: ['Jane Austen'], cover: null };
     const calls: string[] = [];
@@ -895,7 +895,7 @@ describe('app', () => {
     expect(calls.filter((c) => c === 'POST /api/books')).toHaveLength(1);
   });
 
-  it('altra edizione: Apri quello che hai porta alla scheda; titolo uguale con altro autore non avvisa', async () => {
+  it('another edition: Open the one you have leads to the book page; same title by another author does not warn', async () => {
     window.innerWidth = 360;
     let lookup: unknown = { isbn: '9780804429573', title: 'Mansfield Park', authors: ['Altra Persona'], cover: null };
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
@@ -920,7 +920,7 @@ describe('app', () => {
     expect(screen.queryByRole('button', { name: 'Open the one you have' })).not.toBeInTheDocument();
   });
 
-  it('desideri a 360 px: il link ad Amazon ha href, target e rel giusti', async () => {
+  it('wishlist at 360 px: the Amazon link has the right href, target and rel', async () => {
     window.innerWidth = 360;
     const wish = [
       { isbn: '9780804429573', title: 'Dune', authors: ['Frank Herbert'], cover: null },
@@ -945,7 +945,7 @@ describe('app', () => {
     }
   });
 
-  it('wishlistText: una riga per desiderio, ISBN se manca il titolo', () => {
+  it('wishlistText: one line per wish, ISBN if the title is missing', () => {
     expect(wishlistText([
       { isbn: '9780804429573', title: 'Dune', authors: ['Frank Herbert', 'X'] },
       { isbn: 'm42', title: 'Solo titolo', authors: [] },
@@ -954,7 +954,7 @@ describe('app', () => {
     expect(wishlistText([])).toBe('');
   });
 
-  describe('condividi i desideri', () => {
+  describe('share the wishlist', () => {
     const wish = [{ isbn: '9780804429573', title: 'Dune', authors: ['Frank Herbert'], cover: null }];
     const stub = (list: unknown[]) => vi.stubGlobal('fetch', vi.fn(async (url: string) => {
       const ok = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status });
@@ -968,7 +968,7 @@ describe('app', () => {
       Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
     });
 
-    it('con navigator.share apre il foglio di condivisione', async () => {
+    it('with navigator.share it opens the share sheet', async () => {
       window.innerWidth = 360;
       const share = vi.fn(async () => {});
       Object.defineProperty(navigator, 'share', { value: share, configurable: true });
@@ -978,7 +978,7 @@ describe('app', () => {
       expect(share).toHaveBeenCalledWith({ title: 'Wishlist', text: 'Dune — Frank Herbert (9780804429573)' });
     });
 
-    it('senza navigator.share copia negli appunti e avvisa', async () => {
+    it('without navigator.share it copies to the clipboard and says so', async () => {
       window.innerWidth = 360;
       const writeText = vi.fn(async () => {});
       Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
@@ -990,14 +990,14 @@ describe('app', () => {
       expect(await screen.findByText('Copied')).toBeInTheDocument();
     });
 
-    it('con la lista vuota il pulsante è disattivato', async () => {
+    it('with an empty list the button is disabled', async () => {
       stub([]);
       open('/desideri');
       expect(await screen.findByRole('button', { name: 'Share the list' })).toBeDisabled();
     });
   });
 
-  describe('condividi un libro', () => {
+  describe('share a book', () => {
     const rated = { ...BOOKS[1], rating: 4, notes: 'segreto personale', isbn: '9780306406164' };
     const text = 'Narnia — C. S. Lewis\nRating: 4/5\nhttps://www.amazon.it/s?k=9780306406164';
     afterEach(() => {
@@ -1005,7 +1005,7 @@ describe('app', () => {
       Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
     });
 
-    it('con navigator.share condivide titolo, autori e voto, senza note; più tocchi, più condivisioni', async () => {
+    it('with navigator.share shares title, authors and rating, without notes; more taps, more shares', async () => {
       window.innerWidth = 360;
       const share = vi.fn(async () => {});
       Object.defineProperty(navigator, 'share', { value: share, configurable: true });
@@ -1021,7 +1021,7 @@ describe('app', () => {
       expect(JSON.stringify(share.mock.calls)).not.toContain('segreto');
     });
 
-    it('senza navigator.share copia negli appunti e avvisa; senza voto la riga manca', async () => {
+    it('without navigator.share it copies to the clipboard and says so; without rating the line is absent', async () => {
       window.innerWidth = 360;
       const writeText = vi.fn(async () => {});
       Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
@@ -1034,7 +1034,7 @@ describe('app', () => {
     });
   });
 
-  it('«Cerca di nuovo i dati» su un ISBN non trovato lascia un messaggio che resta', async () => {
+  it('«Look up the data again» on an ISBN not found leaves a message that stays', async () => {
     const book = { isbn: '9788817152754', title: '', authors: [], genres: [], cover: '9788817152754.jpg', lookup: 'failed' };
     let release: () => void = () => {};
     const gate = new Promise<void>((r) => { release = r; });
@@ -1055,7 +1055,7 @@ describe('app', () => {
     expect(screen.getByRole('button', { name: 'Look up the data again' })).toBeEnabled();
   });
 
-  it('«Cerca di nuovo i dati» dice quale fonte non ha risposto, a larghezza telefono', async () => {
+  it('«Look up the data again» tells which source did not answer, at phone width', async () => {
     window.innerWidth = 360;
     const book = { isbn: '9788817152754', title: '', authors: [], genres: [], cover: null, lookup: 'failed' };
     server({ 'GET /api/books': [book] });
@@ -1074,7 +1074,7 @@ describe('app', () => {
   });
 });
 
-describe('scorrimento a lettere', () => {
+describe('letter scrolling', () => {
   const many = Array.from({ length: 26 }, (_, i) => ({ isbn: `97803064${String(i).padStart(5, '0')}`, title: `${String.fromCharCode(65 + i)} libro`, authors: [`Nome ${String.fromCharCode(65 + i)}${String.fromCharCode(97 + i)}`], cover: 'a.jpg', added: '2026-01-01' }));
   const sortBy = async (name: string) => {
     await userEvent.click(screen.getByRole('button', { name: 'Filters' }));
@@ -1082,7 +1082,7 @@ describe('scorrimento a lettere', () => {
     await userEvent.keyboard('{Escape}');
   };
 
-  it('la striscia muove la lista e mostra la lettera, che sparisce dopo un secondo', async () => {
+  it('the rail moves the list and shows the letter, which disappears after a second', async () => {
     window.innerWidth = 390;
     server({ 'GET /api/books': many });
     const scroll = vi.fn();
@@ -1090,7 +1090,7 @@ describe('scorrimento a lettere', () => {
     open('/libreria');
     await screen.findByText('A libro');
     await sortBy('Recently added');
-    expect(screen.queryByTestId('letter-rail')).not.toBeInTheDocument(); // «recenti», un solo mese
+    expect(screen.queryByTestId('letter-rail')).not.toBeInTheDocument(); // «recent», a single month
     await sortBy('Author A→Z');
     const rail = await screen.findByTestId('letter-rail');
     expect(screen.queryByTestId('letter-bubble')).not.toBeInTheDocument();
@@ -1100,14 +1100,14 @@ describe('scorrimento a lettere', () => {
     expect(screen.getByTestId('letter-bubble')).toHaveTextContent('Z');
     expect(rail).toHaveAttribute('aria-valuetext', 'Z');
     expect(scroll).toHaveBeenCalledTimes(2);
-    fireEvent.pointerMove(rail, { clientY: 9999, buttons: 1, pointerId: 1 }); // stessa lettera: nessun salto in più
+    fireEvent.pointerMove(rail, { clientY: 9999, buttons: 1, pointerId: 1 }); // same letter: no extra jump
     expect(scroll).toHaveBeenCalledTimes(2);
     fireEvent.pointerUp(rail, { pointerId: 1 });
     expect(screen.getByTestId('letter-bubble')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByTestId('letter-bubble')).not.toBeInTheDocument(), { timeout: 2000 });
   });
 
-  it('la tastiera sulla striscia cambia lettera; con una ricerca che lascia pochi libri la striscia sparisce; per voto non c’è', async () => {
+  it('the keyboard on the rail changes letter; with a search leaving few books the rail disappears; none for rating', async () => {
     window.innerWidth = 390;
     server({ 'GET /api/books': many });
     window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
@@ -1123,7 +1123,7 @@ describe('scorrimento a lettere', () => {
     expect(screen.queryByTestId('letter-rail')).not.toBeInTheDocument();
   });
 
-  it('il foglio Filtri filtra per autore, si combina con lo stato e il chip lo toglie', async () => {
+  it('the Filters sheet filters by author, combines with status and the chip removes it', async () => {
     window.innerWidth = 360;
     server({ 'GET /api/books': [
       { isbn: '9780306406157', title: 'Mansfield Park', authors: ['Jane Austen'], cover: 'a.jpg' },
@@ -1149,7 +1149,7 @@ describe('scorrimento a lettere', () => {
     expect(screen.queryByTestId('filter-dot')).not.toBeInTheDocument();
   });
 
-  it('dalla scheda del libro un tocco sull’autore apre la Libreria filtrata', async () => {
+  it('from the book page a tap on the author opens the filtered Library', async () => {
     window.innerWidth = 360;
     server({ 'GET /api/books': [
       { isbn: '9780306406157', title: 'Mansfield Park', authors: ['Jane Austen'], cover: 'a.jpg' },
@@ -1167,7 +1167,7 @@ describe('scorrimento a lettere', () => {
   });
 });
 
-describe('completa i dati mancanti', () => {
+describe('complete missing data', () => {
   const inc = (n: number): Book => ({ isbn: `97803064${String(n).padStart(5, '0')}`, title: '', authors: [], genres: [], cover: null, lookup: 'failed' });
   const menu = async () => {
     await userEvent.click(await screen.findByRole('button', { name: 'More' }));
@@ -1176,7 +1176,7 @@ describe('completa i dati mancanti', () => {
   beforeEach(() => { pacing.ms = 30; window.innerWidth = 360; });
   afterEach(() => { pacing.ms = 1500; });
 
-  it('con zero libri incompleti la voce è disattivata e lo dice', async () => {
+  it('with no incomplete books the entry is disabled and says so', async () => {
     server();
     open('/libreria');
     const item = await menu();
@@ -1185,7 +1185,7 @@ describe('completa i dati mancanti', () => {
     expect(item.className).toContain('min-h-11');
   });
 
-  it('elabora un libro alla volta con avanzamento e riepilogo, un errore non ferma gli altri', async () => {
+  it('processes one book at a time with progress and summary, an error does not stop the others', async () => {
     const list = [inc(1), inc(2), inc(3)];
     const calls = server({ 'GET /api/books': list });
     const base = globalThis.fetch as unknown as (u: string, i?: RequestInit) => Promise<Response>;
@@ -1211,7 +1211,7 @@ describe('completa i dati mancanti', () => {
     expect(calls.filter((c) => c.startsWith('POST')).map((c) => /\d{13}\/lookup/.exec(c)?.[0])).toEqual(list.map((b) => `${b.isbn}/lookup`));
   });
 
-  it('Ferma interrompe subito e non cerca gli altri libri', async () => {
+  it('Stop interrupts at once and does not look up the other books', async () => {
     pacing.ms = 200;
     const list = [inc(1), inc(2), inc(3)];
     const calls = server({ 'GET /api/books': list });
@@ -1234,7 +1234,7 @@ describe('completa i dati mancanti', () => {
     expect(screen.getByText('Source not reached: 0')).toBeInTheDocument();
   });
 
-  it('la posizione: filtro con conteggi, chip, ricerca e modifica dalla scheda', async () => {
+  it('location: filter with counts, chip, search and edit from the book page', async () => {
     window.innerWidth = 360;
     server({ 'GET /api/books': [
       { isbn: '9780306406157', title: 'Mansfield Park', authors: ['Jane Austen'], cover: 'a.jpg', added: '2026-03-01' },
@@ -1257,7 +1257,7 @@ describe('completa i dati mancanti', () => {
     expect(titles()).toHaveLength(3);
   });
 
-  it('dalla scheda la posizione si mostra e si modifica', async () => {
+  it('on the book page the location is shown and edited', async () => {
     window.innerWidth = 360;
     const book = { isbn: '9780306406171', title: 'Caspian', authors: [], genres: [] as string[], location: 'Studio' };
     server({ 'GET /api/books': [book], 'PATCH /api/books/9780306406171': { book: { ...book, location: 'Salotto' } } });
@@ -1276,7 +1276,7 @@ describe('completa i dati mancanti', () => {
     expect((sent[0] as { location: string }).location).toBe('Salotto');
   });
 
-  it('dalla scheda la riga Collana mostra i letti e apre la Libreria filtrata', async () => {
+  it('on the book page the Series row shows those read and opens the filtered Library', async () => {
     window.innerWidth = 360;
     server({ 'GET /api/books': [
       { isbn: '9780306406157', title: 'Il leone', authors: ['Lewis'], series: 'Narnia', cover: 'a.jpg', read: true },
@@ -1291,7 +1291,7 @@ describe('completa i dati mancanti', () => {
     expect(screen.getByRole('button', { name: 'Remove filter Series Narnia' })).toBeInTheDocument();
   });
 
-  it('la scheda mostra «Mancano: 3» con i numeri 1, 2 e 4 e il numero si salva dalla modifica', async () => {
+  it('the book page shows «Missing: 3» with numbers 1, 2 and 4 and the number is saved from edit', async () => {
     window.innerWidth = 360;
     const uno = { isbn: '9780306406157', title: 'Uno', authors: ['A'], series: 'Narnia', seriesNo: 1, cover: 'a.jpg' };
     server({ 'GET /api/books': [
@@ -1318,7 +1318,7 @@ describe('completa i dati mancanti', () => {
     expect((sent[0] as { seriesNo: number }).seriesNo).toBe(2);
   });
 
-  it('senza buchi o con un solo numero la scheda non mostra «Mancano»', async () => {
+  it('without gaps or with a single number the book page does not show «Missing»', async () => {
     window.innerWidth = 360;
     server({ 'GET /api/books': [
       { isbn: '9780306406157', title: 'Uno', authors: ['A'], series: 'Narnia', seriesNo: 1, cover: 'a.jpg' },
@@ -1330,7 +1330,7 @@ describe('completa i dati mancanti', () => {
     expect(screen.queryByText(/Missing:/)).not.toBeInTheDocument();
   });
 
-  it('il campo numero compare solo se il libro ha una collana', async () => {
+  it('the number field appears only if the book has a series', async () => {
     window.innerWidth = 360;
     server({ 'GET /api/books': [{ isbn: '9780306406157', title: 'Uno', authors: ['A'], cover: 'a.jpg' }] });
     open('/libro/9780306406157');
@@ -1340,7 +1340,7 @@ describe('completa i dati mancanti', () => {
     expect(screen.getByLabelText('Number in series')).toBeInTheDocument();
   });
 
-  it('col filtro collana i libri sono in ordine di numero', async () => {
+  it('with the series filter books are in number order', async () => {
     window.innerWidth = 360;
     server({ 'GET /api/books': [
       { isbn: '9780306406157', title: 'Terzo', authors: ['A'], series: 'Narnia', seriesNo: 3, cover: 'a.jpg' },
@@ -1354,7 +1354,7 @@ describe('completa i dati mancanti', () => {
     expect(order).toEqual(['Primo', 'Terzo', 'Senza']);
   });
 
-  it('la riga Collana non compare se nessun altro libro ha la stessa collana', async () => {
+  it('the Series row does not appear if no other book has the same series', async () => {
     window.innerWidth = 360;
     server({ 'GET /api/books': [
       { isbn: '9780306406157', title: 'Il leone', authors: ['Lewis'], series: 'Narnia', cover: 'a.jpg' },
@@ -1366,7 +1366,7 @@ describe('completa i dati mancanti', () => {
   });
 });
 
-describe('ordine che resta dopo il ricarico', () => {
+describe('order kept after reload', () => {
   const books = [
     { isbn: '9780306406157', title: 'Zeta', authors: ['Anna Bianchi'], cover: 'a.jpg', added: '2026-03-01' },
     { isbn: '9780306406164', title: 'Alfa', authors: ['Carlo Verdi'], cover: 'a.jpg', added: '2026-01-01' },
@@ -1384,7 +1384,7 @@ describe('ordine che resta dopo il ricarico', () => {
     return on;
   };
 
-  it.each([390, 360])('«Titolo A→Z» scelto resta dopo il ricarico a %i px', async (w) => {
+  it.each([390, 360])('chosen «Title A→Z» is kept after reload at %i px', async (w) => {
     window.innerWidth = w;
     server({ 'GET /api/books': books });
     const first = open('/libreria');
@@ -1397,7 +1397,7 @@ describe('ordine che resta dopo il ricarico', () => {
     expect(await pressed()).toEqual(['Title A→Z']);
   });
 
-  it('un valore salvato non valido riporta all’ordine predefinito', async () => {
+  it('an invalid saved value falls back to the default order', async () => {
     localStorage.setItem('library.order', 'boh');
     server({ 'GET /api/books': books });
     open('/libreria');

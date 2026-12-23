@@ -25,8 +25,8 @@ function server(bulk: unknown = { done: 2, failed: 0, unchanged: 0, books: [], r
 const open = () => render(<MemoryRouter initialEntries={['/libreria']}><AuthProvider><App /></AuthProvider></MemoryRouter>);
 afterEach(() => vi.unstubAllGlobals());
 
-describe('selezione multipla', () => {
-  it('seleziona, tocchi ripetuti, segna come letti con un’unica richiesta e mostra il parziale', async () => {
+describe('multiple selection', () => {
+  it('selects, repeated taps, marks as read with a single request and shows the partial result', async () => {
     const bodies = server({ done: 1, failed: 1, unchanged: 0, books: [{ ...BOOKS[0], read: true }], removed: [] });
     open();
     await screen.findByRole('link', { name: /Mansfield/ });
@@ -43,7 +43,7 @@ describe('selezione multipla', () => {
     expect(screen.queryByRole('toolbar')).toBeNull();
   });
 
-  it('«Seleziona tutti i visibili» rispetta i filtri', async () => {
+  it('«Select all shown» respects the filters', async () => {
     const bodies = server();
     open();
     await userEvent.type(await screen.findByRole('searchbox', { name: 'Search the library' }), 'austen');
@@ -56,7 +56,7 @@ describe('selezione multipla', () => {
     expect((bodies[0] as { isbns: string[] }).isbns).toHaveLength(2);
   });
 
-  it('elimina chiede conferma; aggiungi genere usa il genere scelto', async () => {
+  it('delete asks for confirmation; add genre uses the chosen genre', async () => {
     const bodies = server();
     open();
     await userEvent.click(await screen.findByRole('button', { name: 'Select' }));
@@ -75,7 +75,7 @@ describe('selezione multipla', () => {
     await waitFor(() => expect(bodies[1]).toEqual({ isbns: ['9780306406164'], action: 'delete' }));
   });
 
-  it('se la richiesta fallisce dice quanti libri non sono stati aggiornati', async () => {
+  it('if the request fails it says how many books were not updated', async () => {
     server({ error: 'Server error' }, 500);
     open();
     await userEvent.click(await screen.findByRole('button', { name: 'Select' }));
@@ -86,7 +86,7 @@ describe('selezione multipla', () => {
     expect(screen.getByText('2 selected')).toBeInTheDocument();
   });
 
-  it('barra e bersagli utilizzabili a 360px: pulsanti >= 44px (classi min-h-11/size-11+)', async () => {
+  it('bar and targets usable at 360px: buttons >= 44px (classes min-h-11/size-11+)', async () => {
     server();
     open();
     await userEvent.click(await screen.findByRole('button', { name: 'Select' }));

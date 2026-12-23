@@ -8,7 +8,7 @@ const ISBN = '9780306406157';
 const detect = vi.fn(async () => [{ rawValue: ISBN }]);
 vi.mock('../lib/zxing', () => ({ createDetector: () => ({ detect }) }));
 
-// EAN-13 disegnato a mano (codici L/G/R e parità della prima cifra), per provare zxing vero.
+// Hand-drawn EAN-13 (L/G/R codes and first digit parity), to exercise the real zxing.
 const L = ['0001101', '0011001', '0010011', '0111101', '0100011', '0110001', '0101111', '0111011', '0110111', '0001011'];
 const R = L.map((c) => [...c].map((b) => (b === '0' ? '1' : '0')).join(''));
 const G = R.map((c) => [...c].reverse().join(''));
@@ -52,22 +52,22 @@ afterEach(() => {
 
 const open = () => render(<MemoryRouter initialEntries={['/scansiona']}><AuthProvider><App /></AuthProvider></MemoryRouter>);
 
-describe('lettore zxing', () => {
-  it('legge un EAN-13 vero dall’immagine in scala di grigi', async () => {
+describe('zxing reader', () => {
+  it('reads a real EAN-13 from the grayscale image', async () => {
     const z = await vi.importActual<typeof import('../lib/zxing')>('../lib/zxing');
     const { lum, width, height } = ean13(ISBN);
     expect(z.decodeLuminance(lum, width, height)).toBe(ISBN);
     expect(z.decodeLuminance(new Uint8ClampedArray(width * height).fill(255), width, height)).toBeNull();
   });
 
-  it('converte RGBA in luminanza', async () => {
+  it('converts RGBA to luminance', async () => {
     const z = await vi.importActual<typeof import('../lib/zxing')>('../lib/zxing');
     expect([...z.luminance(new Uint8ClampedArray([255, 255, 255, 255, 0, 0, 0, 255]), 2, 1)]).toEqual([255, 0]);
   });
 });
 
-describe('Scansiona senza BarcodeDetector (Safari iOS)', () => {
-  it('la fotocamera parte e il codice letto si controlla una volta sola, anche con doppio tocco', async () => {
+describe('Scan without BarcodeDetector (Safari iOS)', () => {
+  it('the camera starts and the read code is checked only once, even with a double tap', async () => {
     const calls = server();
     const t = camera();
     open();
@@ -82,7 +82,7 @@ describe('Scansiona senza BarcodeDetector (Safari iOS)', () => {
     expect(t.stop).toHaveBeenCalled();
   });
 
-  it('con BarcodeDetector usa quello del browser', async () => {
+  it('with BarcodeDetector it uses the browser’s', async () => {
     server();
     camera();
     const native = vi.fn(async () => [{ rawValue: ISBN }]);
@@ -94,7 +94,7 @@ describe('Scansiona senza BarcodeDetector (Safari iOS)', () => {
     expect(detect).not.toHaveBeenCalled();
   });
 
-  it('senza fotocamera: messaggio chiaro', async () => {
+  it('without a camera: clear message', async () => {
     server();
     open();
     await userEvent.click(await screen.findByRole('button', { name: 'Open the camera' }));
@@ -102,8 +102,8 @@ describe('Scansiona senza BarcodeDetector (Safari iOS)', () => {
   });
 });
 
-describe('Scansione continua', () => {
-  it('aggiunge senza interazione, una volta sola, e Annulla toglie il libro', async () => {
+describe('Continuous scan', () => {
+  it('adds without interaction, only once, and Undo removes the book', async () => {
     const calls: string[] = [];
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
       const key = `${init?.method || 'GET'} ${url}`;
@@ -129,8 +129,8 @@ describe('Scansione continua', () => {
   });
 });
 
-describe('Inventario', () => {
-  it('segna i visti una volta sola, segnala l’ISBN sconosciuto e scrive solo con «Aggiungi»', async () => {
+describe('Inventory', () => {
+  it('marks seen ones only once, reports the unknown ISBN and writes only with «Add»', async () => {
     const calls: string[] = [];
     const OTHER = '9780141439518';
     let books: unknown[] = [
