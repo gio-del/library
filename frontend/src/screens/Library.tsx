@@ -142,7 +142,7 @@ export function Library() {
         <div className="flex gap-2">
           <div className="relative flex-1">
             <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-muted" />
-            <Input type="search" aria-label="Search the library" placeholder="Search the library" value={query} onChange={(e) => setQuery(e.target.value)} className="pl-10 pr-11 [&::-webkit-search-cancel-button]:hidden" />
+            <Input type="search" aria-label="Search the library" placeholder="Search books" value={query} onChange={(e) => setQuery(e.target.value)} className="pl-10 pr-11 [&::-webkit-search-cancel-button]:hidden" />
             {query && <button type="button" aria-label="Clear the search" onClick={() => setQuery('')} className="absolute right-0 top-0 flex size-12 items-center justify-center text-muted"><X aria-hidden className="size-5" /></button>}
           </div>
           <button type="button" aria-label="Select" aria-pressed={selecting} onClick={() => (selecting ? stopSelecting() : setSelecting(true))} className={cn('flex size-12 shrink-0 items-center justify-center rounded-xl', selecting ? 'bg-gold text-title' : 'bg-plum-2 text-white')}>
