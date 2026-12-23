@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { api, putCover, toJpeg } from '../lib/api';
 import { looksLikeIsbn } from '../lib/isbn';
+import { languageLabel } from '../lib/books';
 import type { CoverRead } from '../lib/coverRead';
 import type { Book } from '../lib/types';
 import { useBooks } from '../state/books';
@@ -14,7 +15,7 @@ import { SubPage } from '../components/SubPage';
 import { OnlineSearch, fillEmpty } from '../components/OnlineSearch';
 import { Button, Field, Input, Textarea } from '../components/ui';
 
-const FIELDS: [string, string, boolean?][] = [['publisher', 'Editore'], ['year', 'Anno', true], ['edition', 'Edizione'], ['language', 'Lingua'], ['pages', 'Pagine', true]];
+const FIELDS: [string, string, boolean?][] = [['publisher', 'Publisher'], ['year', 'Year', true], ['edition', 'Edition'], ['language', 'Language'], ['pages', 'Pages', true]];
 
 export function ManualForm() {
   const nav = useNavigate();
@@ -31,14 +32,14 @@ export function ManualForm() {
   const [busy, setBusy] = useState(false);
   const [dup, setDup] = useState('');
   const [cat, setCat] = useState<string[]>([]);
-  const lab = (k: string, label: string) => (cat.includes(k) ? `${label} · da catalogo` : label) + (fromPhoto.includes(k) ? ' (dalla foto)' : '');
+  const lab = (k: string, label: string) => (cat.includes(k) ? `${label} · from catalogue` : label) + (fromPhoto.includes(k) ? ' (from photo)' : '');
   const set = (k: string) => (e: { target: { value: string } }) => { setF({ ...f, [k]: e.target.value }); setCat((c) => c.filter((x) => x !== k)); setFromPhoto((p) => p.filter((x) => x !== k)); };
 
   function applyRead(r: CoverRead): string {
     const { form, filled } = fillFromRead(f, r);
     setF(form);
     setFromPhoto([...new Set([...fromPhoto, ...filled])]);
-    return filled.length ? `Compilati dalla foto: ${filled.map((k) => READ_LABELS[k].toLowerCase()).join(', ')}. Controlla e premi «Salva».` : 'Niente da compilare: i campi sono già pieni o la foto non dice altro.';
+    return filled.length ? `Filled from the photo: ${filled.map((k) => READ_LABELS[k].toLowerCase()).join(', ')}. Check and press «Save».` : 'Nothing to fill: the fields are already full or the photo says nothing more.';
   }
 
   async function send(force: boolean) {
@@ -49,9 +50,9 @@ export function ManualForm() {
     try {
       const r = await api<{ book: Book; status: string }>('POST', '/api/books', body);
       let book = r.book;
-      let note = r.status === 'saved' ? 'Salvato' : 'Già in libreria';
+      let note = r.status === 'saved' ? 'Saved' : 'Already in library';
       if (file && r.status === 'saved') {
-        try { book = (await putCover<{ book: Book }>(book.isbn, await toJpeg(file))).book; } catch (e) { note = `Salvato, ma la copertina no: ${(e as Error).message}`; }
+        try { book = (await putCover<{ book: Book }>(book.isbn, await toJpeg(file))).book; } catch (e) { note = `Saved, but not the cover: ${(e as Error).message}`; }
       }
       upsert(book);
       nav(`/libro/${book.isbn}`, { replace: true, state: { note } });
@@ -63,30 +64,30 @@ export function ManualForm() {
 
   function submit(ev: FormEvent) {
     ev.preventDefault();
-    if (!f.title.trim()) { setTitleErr('Il titolo è obbligatorio'); return; }
+    if (!f.title.trim()) { setTitleErr('The title is required'); return; }
     setTitleErr('');
     void send(false);
   }
 
   return (
-    <SubPage title="Aggiungi a mano" fallback="/scansiona">
+    <SubPage title="Add by hand" fallback="/scansiona">
       <form onSubmit={submit} noValidate>
-        <Field label={lab('title', 'Titolo (obbligatorio)')} error={titleErr}><Input value={f.title} onChange={set('title')} maxLength={300} /></Field>
-        <Field label={lab('authors', 'Autori (separati da virgola)')}><Input value={f.authors} onChange={set('authors')} /></Field>
-        <OnlineSearch className="my-2 w-full" title={f.title} author={f.authors} onPick={(c) => { const r = fillEmpty(f, c, ['isbn', 'authors', 'publisher', 'year', 'pages', 'language']); setF(r.form); setCat((x) => [...new Set([...x, ...r.filled])]); }} />
+        <Field label={lab('title', 'Title (required)')} error={titleErr}><Input value={f.title} onChange={set('title')} maxLength={300} /></Field>
+        <Field label={lab('authors', 'Authors (comma separated)')}><Input value={f.authors} onChange={set('authors')} /></Field>
+        <OnlineSearch className="my-2 w-full" title={f.title} author={f.authors} onPick={(c) => { const r = fillEmpty(f, { ...c, language: languageLabel(c.language) }, ['isbn', 'authors', 'publisher', 'year', 'pages', 'language']); setF(r.form); setCat((x) => [...new Set([...x, ...r.filled])]); }} />
         {FIELDS.map(([k, label, num]) => <Field key={k} label={lab(k, label)}><Input value={f[k]} onChange={set(k)} inputMode={num ? 'numeric' : undefined} /></Field>)}
-        <Field label={lab('isbn', 'ISBN (se c’è)')}><Input value={f.isbn} onChange={set('isbn')} inputMode="numeric" autoComplete="off" /></Field>
-        <Field label="Note"><Textarea rows={3} maxLength={1000} value={f.notes} onChange={set('notes')} /></Field>
-        {file && <p className="mb-0 mt-3 text-center text-sm text-muted">Copertina: {fileName}</p>}
+        <Field label={lab('isbn', 'ISBN (if any)')}><Input value={f.isbn} onChange={set('isbn')} inputMode="numeric" autoComplete="off" /></Field>
+        <Field label="Notes"><Textarea rows={3} maxLength={1000} value={f.notes} onChange={set('notes')} /></Field>
+        {file && <p className="mb-0 mt-3 text-center text-sm text-muted">Cover: {fileName}</p>}
         <CoverPicker className="my-3" onPick={(f, n) => { setFile(f); setFileName(n || ''); }} />
         {coverRead && file && <div className="mb-3"><ReadPhotoButton getPhoto={() => toJpeg(file)} onRead={applyRead} disabled={busy} /></div>}
         {err && <p role="alert" className="text-danger">{err}</p>}
         <div className="mt-4 flex flex-col gap-2">
-          <Button type="submit" disabled={busy}>Salva</Button>
-          <Button variant="ghost" onClick={() => nav('/scansiona')}>Annulla</Button>
+          <Button type="submit" disabled={busy}>Save</Button>
+          <Button variant="ghost" onClick={() => nav('/scansiona')}>Cancel</Button>
         </div>
       </form>
-      <Confirm open={dup !== ''} onOpenChange={(o) => !o && setDup('')} title="Aggiungerlo comunque?" action="Aggiungi comunque" onConfirm={() => void send(true)}>{dup}</Confirm>
+      <Confirm open={dup !== ''} onOpenChange={(o) => !o && setDup('')} title="Add it anyway?" action="Add anyway" onConfirm={() => void send(true)}>{dup}</Confirm>
     </SubPage>
   );
 }

@@ -1,10 +1,10 @@
 {
-  "name": "Libreria",
-  "short_name": "Libreria",
+  "name": "Library",
+  "short_name": "Library",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "lang": "it",
+  "lang": "en",
   "background_color": "#fbf3e5",
   "theme_color": "#492151",
   "share_target": {

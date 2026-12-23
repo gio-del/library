@@ -42,12 +42,12 @@ export function Scan() {
   const say = (t: string, e = false) => { setMsg(t); setErr(e); };
 
   const show = (yes: boolean, book: Partial<Book>, wish = false) =>
-    setVerdict({ yes, wish, book, text: yes ? 'Ce l’hai già' : wish ? 'È nei tuoi desideri' : book.isbn ? 'Non ce l’hai: lo aggiungo?' : 'Non ce l’hai' });
+    setVerdict({ yes, wish, book, text: yes ? 'You already have it' : wish ? 'It is on your wishlist' : book.isbn ? 'You don’t have it: add it?' : 'You don’t have it' });
 
   async function checkIsbn(isbn: string) {
     const my = ++seq.current;
     setResults([]);
-    say('Controllo…');
+    say('Checking…');
     try {
       const book = await api<Book>('GET', `/api/books/${encodeURIComponent(isbn)}`);
       if (my !== seq.current) return;
@@ -66,38 +66,38 @@ export function Scan() {
       show(false, { isbn: norm });
       api<Partial<Book>>('GET', `/api/lookup/${encodeURIComponent(norm)}`).then((f) => { if (my !== seq.current || !f.title) return;
         const other = findOtherEdition(booksRef.current, f);
-        if (other) setVerdict({ yes: false, book: f, other, text: `Hai già un’altra edizione: ${other.title} (ISBN ${other.isbn})` });
+        if (other) setVerdict({ yes: false, book: f, other, text: `You already have another edition: ${other.title} (ISBN ${other.isbn})` });
         else show(false, f);
       }).catch(() => {});
     }
   }
 
-  // Ricerca per titolo o autore tra i libri già in libreria.
+  // Search by title or author among the books already in the library.
   async function searchText(q: string) {
     const my = ++seq.current;
     setVerdict(null);
-    say('Cerco…');
+    say('Searching…');
     try {
       const found = await api<Book[]>('GET', `/api/books?q=${encodeURIComponent(q)}`);
       if (my !== seq.current) return;
-      if (!found.length) { setVerdict({ yes: false, book: {}, text: 'Non ce l’hai' }); say(''); return; }
-      say(found.length === 1 ? '' : `${found.length} libri trovati`);
+      if (!found.length) { setVerdict({ yes: false, book: {}, text: 'You don’t have it' }); say(''); return; }
+      say(found.length === 1 ? '' : `${found.length} books found`);
       setResults(found.slice(0, 20));
       if (found.length === 1) show(true, found[0]);
     } catch (e) { if (my === seq.current) say((e as Error).message, true); }
   }
 
-  // Scansione continua: il libro nuovo si aggiunge subito, uno già noto dà solo vibrazione e avviso.
+  // Continuous scan: a new book is added at once, a known one only vibrates and warns.
   async function quickAdd(isbn: string) {
     if (handled.current.has(isbn)) return;
     handled.current.add(isbn);
     try {
-      if (booksRef.current.some((b) => b.isbn === isbn)) { buzz(200); say(`${isbn}: ce l’hai già`); setErr(true); return; }
+      if (booksRef.current.some((b) => b.isbn === isbn)) { buzz(200); say(`${isbn}: you already have it`); setErr(true); return; }
       const wished = await api<WishItem[]>('GET', '/api/wishlist').then((l) => l.some((w) => w.isbn === isbn), () => false);
-      if (wished) { buzz(200); say(`${isbn}: è nei tuoi desideri`); setErr(true); return; }
+      if (wished) { buzz(200); say(`${isbn}: it is on your wishlist`); setErr(true); return; }
       const r = await api<{ book: Book; status: string }>('POST', '/api/books', { isbn });
       upsert(r.book);
-      if (r.status !== 'saved') { buzz(200); say(`${isbn}: ce l’hai già`); setErr(true); return; }
+      if (r.status !== 'saved') { buzz(200); say(`${isbn}: you already have it`); setErr(true); return; }
       setCount((n) => n + 1);
       setAdded((l) => [r.book, ...l].slice(0, 5));
       handled.current.add(isbn);
@@ -108,7 +108,7 @@ export function Scan() {
     handled.current.delete(isbn);
   }
 
-  // Inventario: l'ISBN letto si segna come visto solo qui, senza scrivere sul server.
+  // Inventory: the read ISBN is marked as seen only here, without writing to the server.
   function markSeen(raw: string) {
     const isbn = raw.replace(/[\s-]/g, '');
     setSeen((l) => (l.includes(isbn) ? l : [...l, isbn]));
@@ -153,7 +153,7 @@ export function Scan() {
     try {
       const r = await api<{ book: Book; status: string }>('POST', '/api/books', { isbn: verdict.book.isbn });
       upsert(r.book);
-      setVerdict({ yes: true, book: r.book, text: r.status === 'saved' ? 'Aggiunto alla libreria' : 'Ce l’hai già' });
+      setVerdict({ yes: true, book: r.book, text: r.status === 'saved' ? 'Added to the library' : 'You already have it' });
       say('');
     } catch (e) { say((e as Error).message, true); }
     setSaving(false);
@@ -164,7 +164,7 @@ export function Scan() {
     setSaving(true);
     try {
       const r = await api<{ item: WishItem; status: string }>('POST', '/api/wishlist', { isbn: verdict.book.isbn });
-      setVerdict({ yes: false, wish: true, book: r.item, text: r.status === 'saved' ? 'Messo nei desideri' : 'È nei tuoi desideri' });
+      setVerdict({ yes: false, wish: true, book: r.item, text: r.status === 'saved' ? 'Added to your wishlist' : 'It is on your wishlist' });
       say('');
     } catch (e) { say((e as Error).message, true); }
     setSaving(false);
@@ -176,31 +176,31 @@ export function Scan() {
     <section className="flex flex-col gap-3">
       <div className="overflow-hidden rounded-2xl bg-paper shadow-sm">
         <video ref={scanner.videoRef} playsInline muted hidden={!scanner.active} className="block aspect-[4/3] max-h-[32dvh] w-full bg-black object-cover" />
-        {!scanner.active && <p className="flex items-center justify-center gap-2 bg-lilac-soft py-6 text-title"><Camera aria-hidden className="size-8" />Inquadra il codice a barre</p>}
+        {!scanner.active && <p className="flex items-center justify-center gap-2 bg-lilac-soft py-6 text-title"><Camera aria-hidden className="size-8" />Point at the barcode</p>}
         <div className="p-3">
           {scanner.active
-            ? <Button key="close" variant="ghost" className="w-full" onClick={scanner.stop}>Chiudi la fotocamera</Button>
-            : <Button key="open" className="w-full" onClick={() => void scanner.start()}>Apri la fotocamera</Button>}
+            ? <Button key="close" variant="ghost" className="w-full" onClick={scanner.stop}>Close the camera</Button>
+            : <Button key="open" className="w-full" onClick={() => void scanner.start()}>Open the camera</Button>}
         </div>
       </div>
       <label className="flex min-h-11 items-center gap-3">
         <input type="checkbox" role="switch" checked={continuous} className="size-6 accent-title"
           onChange={(e) => { setContinuous(e.target.checked); if (e.target.checked) setInventory(false); handled.current.clear(); setVerdict(null); setResults([]); say(''); }} />
-        Scansione continua
+        Continuous scan
       </label>
       <label className="flex min-h-11 items-center gap-3">
         <input type="checkbox" role="switch" checked={inventory} className="size-6 accent-title"
           onChange={(e) => { setInventory(e.target.checked); if (e.target.checked) { setContinuous(false); setSeen([]); } setVerdict(null); setResults([]); say(''); }} />
-        Inventario
+        Inventory
       </label>
       {inventory && <InventorySummary books={books} seen={seen} adding={addingInv} onAdd={(i) => void addInventory(i)} />}
-      {continuous && count > 0 && <p aria-live="polite" className="m-0 font-semibold">{count} aggiunti</p>}
+      {continuous && count > 0 && <p aria-live="polite" className="m-0 font-semibold">{count} added</p>}
       {continuous && added.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {added.map((b) => (
             <li key={b.isbn} className="flex items-center gap-2">
               <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{b.title || b.isbn}</span>
-              <Button variant="ghost" aria-label={`Annulla ${b.title || b.isbn}`} onClick={() => void undo(b)}><Undo2 aria-hidden className="size-5" />Annulla</Button>
+              <Button variant="ghost" aria-label={`Undo ${b.title || b.isbn}`} onClick={() => void undo(b)}><Undo2 aria-hidden className="size-5" />Undo</Button>
             </li>
           ))}
         </ul>
@@ -219,29 +219,29 @@ export function Scan() {
               </div>
             </div>
           )}
-          {!verdict.yes && book.isbn && <Button variant="soft" className="mt-3 w-full" disabled={saving} onClick={() => void add()}>{verdict.wish ? 'L’ho comprato' : verdict.other ? 'Aggiungi comunque' : 'Aggiungi alla libreria'}</Button>}
-          {verdict.other && <Button variant="soft" className="mt-2 w-full" onClick={() => nav(`/libro/${verdict.other!.isbn}`)}>Apri quello che hai</Button>}
-          {!verdict.yes && !verdict.wish && book.isbn && <Button variant="ghost" className="mt-2 w-full" disabled={saving} onClick={() => void wishFor()}><Heart aria-hidden className="size-5" />Metti nei desideri</Button>}
-          {verdict.yes && book.isbn && <Button variant="soft" className="mt-3 w-full" onClick={() => nav(`/libro/${book.isbn}`)}>Apri scheda</Button>}
+          {!verdict.yes && book.isbn && <Button variant="soft" className="mt-3 w-full" disabled={saving} onClick={() => void add()}>{verdict.wish ? 'I bought it' : verdict.other ? 'Add anyway' : 'Add to library'}</Button>}
+          {verdict.other && <Button variant="soft" className="mt-2 w-full" onClick={() => nav(`/libro/${verdict.other!.isbn}`)}>Open the one you have</Button>}
+          {!verdict.yes && !verdict.wish && book.isbn && <Button variant="ghost" className="mt-2 w-full" disabled={saving} onClick={() => void wishFor()}><Heart aria-hidden className="size-5" />Add to wishlist</Button>}
+          {verdict.yes && book.isbn && <Button variant="soft" className="mt-3 w-full" onClick={() => nav(`/libro/${book.isbn}`)}>Open book page</Button>}
         </article>
       )}
 
       <form onSubmit={submit} className="flex gap-2">
         <label className="relative flex-1">
-          <span className="sr-only">ISBN, titolo o autore</span>
+          <span className="sr-only">ISBN, title or author</span>
           <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-muted" />
-          <Input value={query} onChange={(e) => setQuery(e.target.value)} autoComplete="off" placeholder="ISBN, titolo o autore" className="pl-10" />
+          <Input value={query} onChange={(e) => setQuery(e.target.value)} autoComplete="off" placeholder="ISBN, title or author" className="pl-10" />
         </label>
-        <Button type="submit" className="h-12">Controlla</Button>
+        <Button type="submit" className="h-12">Check</Button>
       </form>
       {results.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {results.map((b) => (
-            <li key={b.isbn}><Button variant="ghost" className="w-full justify-start py-2 text-left" onClick={() => show(true, b)}>{[b.title || 'Senza titolo', (b.authors || []).join(', ')].filter(Boolean).join(' — ')}</Button></li>
+            <li key={b.isbn}><Button variant="ghost" className="w-full justify-start py-2 text-left" onClick={() => show(true, b)}>{[b.title || 'Untitled', (b.authors || []).join(', ')].filter(Boolean).join(' — ')}</Button></li>
           ))}
         </ul>
       )}
-      <Link to="/scansiona/manuale" state={{ query }} className="flex min-h-11 items-center justify-center text-title underline underline-offset-4">Non lo trovo: aggiungilo a mano</Link>
+      <Link to="/scansiona/manuale" state={{ query }} className="flex min-h-11 items-center justify-center text-title underline underline-offset-4">Can’t find it: add it by hand</Link>
     </section>
   );
 }

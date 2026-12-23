@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 @import '@fontsource/dancing-script/600.css';
 
-/* Palette dal logo ex libris: prugna della scritta, blu del drago, lilla dei gigli, oro della luna, crema delle pagine. */
+/* Palette from the ex libris logo: plum of the lettering, blue of the dragon, lilac of the lilies, gold of the moon, cream of the pages. */
 @theme {
   --color-plum: #492151;
   --color-plum-2: #6b3a78;
@@ -23,7 +23,7 @@
   --font-script: 'Dancing Script', 'Segoe Script', 'Brush Script MT', cursive;
 }
 
-/* Tema scuro: segue il telefono (prefers-color-scheme). Stessi colori del logo, riadattati; i ruoli (title, danger, scrim) cambiano valore, non nome. */
+/* Dark theme: follows the phone (prefers-color-scheme). Same logo colors, adapted; the roles (title, danger, scrim) change value, not name. */
 @media (prefers-color-scheme: dark) {
   :root {
     --color-plum: #4a2356;

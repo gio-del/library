@@ -7,7 +7,7 @@ import { Button, Msg } from './ui';
 
 const SOURCES: Record<string, string> = { openlibrary: 'Open Library', sbn: 'SBN', googlebooks: 'Google Books' };
 
-// Riempie solo i campi vuoti del modulo con quelli del candidato; ritorna il nuovo modulo e le chiavi riempite.
+// Fills only the empty form fields with the candidate's; returns the new form and the filled keys.
 export function fillEmpty(form: Record<string, string>, c: Candidate, keys: string[]): { form: Record<string, string>; filled: string[] } {
   const next = { ...form };
   const filled: string[] = [];
@@ -18,7 +18,7 @@ export function fillEmpty(form: Record<string, string>, c: Candidate, keys: stri
   return { form: next, filled };
 }
 
-// Pulsante «Cerca online i dati mancanti» e foglio con i candidati. Non salva nulla: passa la scelta a `onPick`.
+// «Search online for missing data» button and sheet with the candidates. Saves nothing: passes the choice to `onPick`.
 export function OnlineSearch({ title, author, onPick, className }: { title: string; author: string; onPick(c: Candidate): void; className?: string }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -56,27 +56,27 @@ export function OnlineSearch({ title, author, onPick, className }: { title: stri
   const missing = failed.map((f) => SOURCES[f] || f).join(', ');
   return (
     <>
-      <Button variant="ghost" className={className} disabled={busy || !title.trim()} onClick={() => void search()}><Search aria-hidden className="size-5" />Cerca online i dati mancanti</Button>
-      <Sheet open={open} onOpenChange={setOpen} title="Risultati online">
-        {busy && <Msg text="Cerco…" />}
+      <Button variant="ghost" className={className} disabled={busy || !title.trim()} onClick={() => void search()}><Search aria-hidden className="size-5" />Search online for missing data</Button>
+      <Sheet open={open} onOpenChange={setOpen} title="Online results">
+        {busy && <Msg text="Searching…" />}
         {err && <Msg error text={err} />}
         {found && !found.length && (failed.length
-          ? <Msg error text={`Non ha risposto: ${missing}. Riprova tra poco.`} />
-          : <Msg text="Nessun risultato: i dati restano vuoti." />)}
+          ? <Msg error text={`No answer from: ${missing}. Try again shortly.`} />
+          : <Msg text="No results: the data stays empty." />)}
         {found && found.length > 0 && (
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
             {found.map((c, i) => (
               <li key={`${c.isbn}${i}`}>
                 <button type="button" onClick={() => choose(c)} className="block min-h-11 w-full rounded-xl bg-lilac-soft px-3 py-2 text-left text-title">
                   <span className="block font-semibold [overflow-wrap:anywhere]">{c.title}</span>
-                  <span className="block text-sm [overflow-wrap:anywhere]">{[c.authors.join(', '), c.publisher, c.year].filter(Boolean).join(' · ') || 'Dati non disponibili'}</span>
+                  <span className="block text-sm [overflow-wrap:anywhere]">{[c.authors.join(', '), c.publisher, c.year].filter(Boolean).join(' · ') || 'No data available'}</span>
                   <span className="block text-xs text-muted">{SOURCES[c.source] || c.source}{c.isbn ? ` · ISBN ${c.isbn}` : ''}</span>
                 </button>
               </li>
             ))}
           </ul>
         )}
-        {found && found.length > 0 && failed.length > 0 && <p className="mt-2 mb-0 text-xs text-muted">Non ha risposto: {missing}.</p>}
+        {found && found.length > 0 && failed.length > 0 && <p className="mt-2 mb-0 text-xs text-muted">No answer from: {missing}.</p>}
       </Sheet>
     </>
   );

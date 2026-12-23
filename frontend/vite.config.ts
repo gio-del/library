@@ -3,7 +3,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
-// La build finisce in ../public (ignorata da git), che il backend serve così com'è.
+// The build goes to ../public (ignored by git), which the backend serves as is.
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   build: { outDir: '../public', emptyOutDir: true },

@@ -1,60 +1,95 @@
 # library
 
-Scansiona il codice a barre (ISBN) dei tuoi libri col telefono e tieni una libreria virtuale. Node 22, backend senza dipendenze npm; frontend React + Vite in `frontend/` (`./ci` lo costruisce in `public/`). I dati dei libri vengono da tre fonti, interrogate dal server nell'ordine: [Open Library](https://openlibrary.org), [SBN](https://opac.sbn.it) e [Google Books](https://books.google.com) (vedi «Fonti dei dati»); le copertine sono scaricate dal server, così il telefono non contatta terzi.
+Scan the barcode (ISBN) of your books with your phone and keep a virtual library. Node 22, backend without npm dependencies; React + Vite frontend in `frontend/` (`./ci` builds it into `public/`). Book data comes from three sources, queried by the server in this order: [Open Library](https://openlibrary.org), [SBN](https://opac.sbn.it) and [Google Books](https://books.google.com) (see «Data sources»); covers are downloaded by the server, so the phone contacts no third party.
 
-## Avvio
+## Running
 
 ```
-AUTH_PASSWORD=una-password node server.js
+AUTH_PASSWORD=a-password node server.js
 ```
 
-Poi apri `http://127.0.0.1:8080`. Per la fotocamera il browser vuole HTTPS (metti il servizio dietro un proxy HTTPS); il cookie di sessione è `Secure`.
+Then open `http://127.0.0.1:8080`. The browser requires HTTPS for the camera (put the service behind an HTTPS proxy); the session cookie is `Secure`.
 
-## Variabili d'ambiente
+## Environment variables
 
-| Variabile | Default | Significato |
+| Variable | Default | Meaning |
 |---|---|---|
-| `LISTEN_HOST` | `127.0.0.1` | indirizzo di ascolto (mai `0.0.0.0` di default) |
-| `PORT` | `8080` | porta |
-| `DATA_DIR` | `./data` | `books.json`, `sessions.json` (sessioni di accesso, solo l’hash SHA-256 dei token, permessi 0600: restano valide dopo un riavvio), `covers/` e, se vuoi, `logo.png` o `logo.jpg` (il tuo logo nella schermata di accesso; senza, l’emblema dell’app) |
-| `AUTH_USER` | `library` | utente del login |
-| `AUTH_PASSWORD` / `AUTH_PASSWORD_FILE` | obbligatoria | password, o file che la contiene; senza, il server non parte |
-| `GOOGLE_BOOKS_API_KEY` | assente | chiave API di Google Books, facoltativa: senza, la quota giornaliera condivisa si esaurisce spesso e Google risponde 429 (esito `error`); con la chiave la quota sale |
-| `CLAUDE_BIN` | spenta | percorso di Claude Code (`claude`): attiva «Leggi i dati dalla foto». Senza, `GET /api/books/export?format=covers` (allegato `{covers: {<isbn>: <JPEG in base64>}}` con le sole copertine che non si recuperano online: quelle dei libri inseriti a mano (ISBN `m…`) e quelle caricate o ritagliate dalla scheda, segnate nel libro con `coverSource: 'user'`; resta sotto il limite di import, le copertine che non ci stanno sono lasciate fuori), `POST /api/cover-read` risponde 404 e l’interfaccia non mostra il pulsante |
-| `CLAUDE_TIMEOUT_MS` | `60000` | tempo massimo di una lettura |
+| `LISTEN_HOST` | `127.0.0.1` | listening address (never `0.0.0.0` by default) |
+| `PORT` | `8080` | port |
+| `DATA_DIR` | `./data` | `books.json`, `sessions.json` (sign-in sessions, only the SHA-256 hash of the tokens, mode 0600: they survive a restart), `covers/` and, if you like, `logo.png` or `logo.jpg` (your logo on the sign-in screen; without it, the app's emblem) |
+| `AUTH_USER` | `library` | login user |
+| `AUTH_PASSWORD` / `AUTH_PASSWORD_FILE` | required | password, or file containing it; without it the server does not start |
+| `GOOGLE_BOOKS_API_KEY` | unset | Google Books API key, optional: without it the shared daily quota often runs out and Google answers 429 (outcome `error`); with a key the quota is higher |
+| `CLAUDE_BIN` | off | path of Claude Code (`claude`): enables «Read data from photo». Without it `POST /api/cover-read` answers 404 and the interface does not show the button |
+| `CLAUDE_TIMEOUT_MS` | `60000` | maximum time for a reading |
 
-A ogni salvataggio la versione precedente resta in `DATA_DIR/books.json.bak`; se `books.json` si rovina, il server riparte dal `.bak` (con un avviso nel log), e per ripristinare a mano basta copiare il `.bak` su `books.json`.
+## Data and backups
 
-Al primo salvataggio di ogni giorno il server salva anche lo stato di prima in `DATA_DIR/backups/books-AAAA-MM-GG.json` (permessi 0600) e tiene le ultime 14 copie. Per tornare a un giorno preciso (per esempio dopo una cancellazione per errore scoperta il giorno dopo): ferma il server, scegli la copia con la data voluta e copiala su `DATA_DIR/books.json` (`cp backups/books-2026-11-01.json books.json`), poi riavvia. Un errore nella scrittura della copia viene solo registrato nel log e non blocca il salvataggio.
+On every save the previous version is kept in `DATA_DIR/books.json.bak`; if `books.json` gets damaged the server starts again from the `.bak` (with a warning in the log), and to restore by hand just copy the `.bak` over `books.json`.
 
-Le copie giornaliere riguardano solo `books.json`. `wishlist.json` ha la propria copia `wishlist.json.bak` (la versione precedente a ogni salvataggio; se il file si rovina il server riparte da quella, con un avviso nel log; per ripristinare a mano, a server fermo, copia `wishlist.json.bak` su `wishlist.json`). `notes.json` (le note) ha allo stesso modo `notes.json.bak`. `goal.json` (l'obiettivo di lettura) è un solo numero e non ha copia `.bak`. Note e obiettivo sono anche nell'esportazione JSON.
+On the first save of each day the server also saves the previous state to `DATA_DIR/backups/books-YYYY-MM-DD.json` (mode 0600) and keeps the last 14 copies. To go back to a given day (for example after a deletion by mistake found the next day): stop the server, pick the copy with the date you want and copy it over `DATA_DIR/books.json` (`cp backups/books-2026-11-01.json books.json`), then restart. An error while writing the copy is only logged and does not block the save.
 
-### Leggere i dati dalla foto della copertina
+The daily copies cover only `books.json`. `wishlist.json` has its own `wishlist.json.bak` (the previous version at every save; if the file gets damaged the server starts again from it, with a warning in the log; to restore by hand, with the server stopped, copy `wishlist.json.bak` over `wishlist.json`). `notes.json` (the notes) likewise has `notes.json.bak`. `goal.json` (the reading goal) is a single number and has no `.bak`. Notes and goal are also in the JSON export.
 
-Funzione facoltativa, spenta di default. Per attivarla: installa Claude Code, fai il login (`claude`, una volta) **con l’utente che fa girare il server** e imposta `CLAUDE_BIN` con il percorso dell’eseguibile. Il server lancia, senza shell, `claude -p --model haiku --strict-mcp-config --tools Read --allowedTools Read --output-format json` in una cartella temporanea propria della richiesta (cancellata sempre), senza strumenti web, una lettura alla volta (le altre ricevono 429). Titolo, autori, editore e lingua letti dalla copertina compilano solo i campi vuoti, marcati «dalla foto»; non si salva nulla finché non premi «Salva».
+## Reading data from a cover photo
 
-### Fonti dei dati
+Optional, off by default. To enable it: install Claude Code, sign in (`claude`, once) **as the user that runs the server** and set `CLAUDE_BIN` to the path of the executable. The server runs, without a shell, `claude -p --model haiku --strict-mcp-config --tools Read --allowedTools Read --output-format json` in a temporary folder of the request (always deleted), without web tools, one reading at a time (others get 429). Title, authors, publisher and language read from the cover fill only the empty fields, marked «from photo»; nothing is saved until you press «Save».
 
-Il server interroga, nell'ordine, Open Library, SBN e Google Books; la prima che trova il libro vince e le altre non sono più chiamate. Se il libro è trovato senza autore, il server lo chiede alle altre fonti e usa il primo che ne ha uno; se la fonte non dà né soggetti né Dewey, il genere viene chiesto a SBN. Le copertine vengono prima da Open Library, poi (per gli ISBN che hanno la forma a 10 cifre) da Amazon (immagini pubbliche, endpoint non ufficiale), sempre scaricate dal server.
+## Data sources
 
-«Cerca di nuovo i dati» mostra l'esito per ogni fonte interrogata:
+The server queries Open Library, SBN and Google Books in this order; the first that finds the book wins and the others are not called. If the book is found without an author, the server asks the other sources and uses the first that has one; if the source gives neither subjects nor Dewey, the genre is asked to SBN. Covers come first from Open Library, then (for ISBNs that have a 10-digit form) from Amazon (public images, unofficial endpoint), always downloaded by the server.
 
-- `found`: la fonte ha trovato il libro;
-- `notfound`: la fonte ha risposto, ma non conosce l'ISBN;
-- `error`: la fonte non ha risposto (rete, timeout, limite di richieste come il 429 di Google Books). Riprova più tardi, oppure imposta `GOOGLE_BOOKS_API_KEY`.
+«Look up the data again» shows the outcome for each source queried:
 
-Le fonti non interrogate (perché una precedente ha già trovato il libro) non compaiono.
+- `found`: the source found the book;
+- `notfound`: the source answered but does not know the ISBN;
+- `error`: the source did not answer (network, timeout, rate limit such as Google Books' 429). Try again later, or set `GOOGLE_BOOKS_API_KEY`.
 
-## Desideri da Amazon
+Sources not queried (because an earlier one already found the book) do not appear.
 
-In «Desideri» c'è il campo «Incolla il link di Amazon», che funziona su ogni telefono. Su Android, con l'app installata, «Libreria» compare anche tra le destinazioni di «Condividi» (`share_target` del manifest; se l'app era già installata può servire un po' prima che Android la aggiorni). Safari su iPhone non lo supporta: lì si usa il campo.
+## Wishlist from Amazon
+
+The «Wishlist» screen has the «Paste the Amazon link» field, which works on every phone. On Android, with the app installed, «Library» also appears among the «Share» targets (`share_target` in the manifest; if the app was already installed Android may take a while to update it). Safari on iPhone does not support this: use the field there.
 
 ## API
 
-`GET /api/auth/status` (libero), `POST /api/login`, `POST /api/logout`, `GET /api/books`, `POST /api/books {isbn}`, `DELETE /api/books/:isbn`, `PATCH /api/books/:isbn` (tra i campi modificabili: `read`, `rating` intero 1–5 e `readAt` data `AAAA-MM-GG`, `seriesNo` intero 1–999 (numero nella collana; `null` lo toglie, altri valori 400), `location` testo breve (posizione fisica, es. «Salotto, scaffale 2») fino a 80 caratteri, vuoto o `null` la toglie, oltre il limite 400; `null` toglie voto o data, valori fuori intervallo danno 400; JSON e CSV di export e import li includono), `POST /api/books/bulk {isbns, action, value}` (azione su più libri con una sola scrittura atomica, che passa dalla copia `.bak`: `action` è `read`, `unread`, `addGenre` (con `value` il genere; resta fuori chi ne ha già 5 o lo ha già) o `delete`; risponde `{done, failed, unchanged, updated, removed, books}`, dove `failed` sono i libri non più presenti e `unchanged` quelli già nello stato richiesto; input non valido dà 400), `POST /api/books/restore` (annulla l’ultima eliminazione, singola o multipla: il server tiene in memoria, per 60 secondi, l’ultimo gruppo eliminato con le copertine e lo rimette in libreria com’era, con una sola scrittura atomica; risponde `{books, skipped}`; 404 se non c’è nulla o è scaduto, 409 se lo stesso ISBN è stato riaggiunto nel frattempo, senza sovrascriverlo; nessun cestino su disco), `GET /api/books/export?format=json|csv` (allegato con tutti i libri; il JSON è `{books, wishlist, notes, goal}` e include anche desideri, testo delle note (senza le versioni precedenti) e obiettivo, con `notes` e `goal` assenti se vuoti o se il file sul server è illeggibile; il CSV solo i libri; il CSV ha ISBN, titolo, autori, editore, anno, letto, generi, note, voto, data di lettura, posizione, collana e numero nella collana e protegge le celle che iniziano con `=`, `+`, `-`, `@`), `POST /api/books/:isbn/lookup` («Cerca di nuovo i dati» per un libro con ISBN a 13 cifre: se mancano i dati li cerca nelle fonti e compila solo i campi vuoti, altrimenti cerca solo la copertina; risponde `{book, sources}` con l'esito per fonte, 404 se il libro non c'è), `POST /api/books/lookup-failed` (rifà la ricerca per tutti i libri con ISBN a 13 cifre senza dati o senza copertina; risponde `{retried, found, books}`), `POST /api/books/classify` (ricalcola i generi dei libri non modificati a mano; risponde `{changed, books}`), `GET /api/lookup/:isbn` (anteprima dalle fonti per un ISBN non in libreria, senza scrivere nulla: `{isbn, title, authors, genres}`, con titolo vuoto se non trovato), `GET /api/search?title=…&author=…` (cerca un libro per titolo e, se vuoi, autore, quando manca l'ISBN, in parallelo su Open Library, SBN e Google Books (con `GOOGLE_BOOKS_API_KEY` se presente), risultati alternati senza ISBN ripetuti e al massimo 8; una fonte in errore non blocca le altre: `title` obbligatorio, altrimenti 400; risponde `{candidates, failed}`: `failed` elenca le fonti che non hanno risposto (`openlibrary`, `sbn`, `googlebooks`), `[]` se tutte hanno risposto, anche senza risultati), `GET /api/notes` e `PUT /api/notes {text, rev}` (blocco note unico; `rev` è la revisione letta, per non sovrascrivere modifiche più recenti; testo troppo lungo o `rev` non intero danno 400), `POST /api/cover-read` (corpo: un JPEG, max 2 MB; risponde `{title, subtitle, authors, publisher, language, confidence}`; solo con `CLAUDE_BIN`), `POST /api/books/import` (corpo: il JSON esportato, max 5 MB; accetta anche la vecchia forma (una lista, o `{books}`); aggiunge i libri mancanti senza sovrascrivere quelli con lo stesso ISBN e risponde `{added, skipped, invalid, wishlistAdded}`; `notes` (testo fino a 100000 caratteri) e `goal` (1–999) sono facoltativi, i valori oltre i limiti contano tra i non validi, e vengono ripristinati solo se sul server sono vuoti: in quel caso la risposta ha anche `notes` o `goal` con `restored`, con `kept` se il server ne ha di diversi (non toccati), con `failed` se il file sul server è illeggibile; un desiderio già in libreria o già nei desideri non viene aggiunto; le copertine dei desideri, come quelle dei libri, non sono incluse: le recupera «Cerca di nuovo i dati»; il file delle copertine a mano si importa con lo stesso `POST /api/books/import`: ogni voce deve essere un JPEG di al massimo 2 MB, va a un libro già presente e senza copertina, il nome del file viene dall'ISBN del libro e mai dal file; risponde `{covers, skipped}`). `GET /api/goal` e `PUT /api/goal {goal}` (obiettivo di lettura annuale, salvato in `DATA_DIR/goal.json`: `goal` è un intero da 1 a 999, altri valori danno 400; senza obiettivo `GET` risponde `{goal: null}`). `GET /api/wishlist`, `POST /api/wishlist {isbn}` e `DELETE /api/wishlist/:isbn` (lista «Da comprare», separata dalla libreria, salvata in `DATA_DIR/wishlist.json` con scrittura atomica e copia `.bak`: `POST` cerca titolo, autori e copertina, risponde 201 `{status:'saved', item}`, 200 `{status:'exists', item}` se è già nei desideri e 409 se l’ISBN è già in libreria; `DELETE` risponde 404 se non c’è; `POST /api/wishlist/amazon {text}` aggiunge il libro da un link di Amazon, anche dentro un testo condiviso: stesse risposte di `POST`, 400 con un messaggio se non è un link di Amazon o non contiene un ISBN-10 (i codici Kindle `B0…` non lo hanno), 502 se un link corto non si apre; il server contatta solo `amzn.eu` e `amzn.to`, in https e con timeout, e legge solo l’indirizzo del reindirizzamento; `POST /api/wishlist/restore` annulla l’ultimo «Togli»: il server tiene in memoria per 60 secondi l’ultimo desiderio tolto con posizione e copertina e lo rimette com’era, risponde `{item, index}`, 404 se non c’è nulla o è scaduto, 409 se nel frattempo è tornato tra i desideri o è entrato in libreria; aggiungere il libro alla libreria con `POST /api/books` lo toglie dai desideri). Ogni desiderio ha il link «Cerca su Amazon» (apre `amazon.it/s?k=<ISBN>` in una nuova scheda; per i codici manuali cerca per titolo e autori; nessuna chiamata dal server, nessun codice affiliato). I desideri restano fuori da statistiche, filtri e obiettivo di lettura; il JSON di export e import li include. Tutto tranne lo stato e il login richiede la sessione. Le fonti esterne le contatta solo il server: il telefono parla soltanto con l'app.
+Everything except the status and the login requires a session. Only the server contacts external sources: the phone talks to the app only.
 
-## Test
+Session:
+
+- `GET /api/auth/status` (public), `POST /api/login`, `POST /api/logout`.
+
+Books:
+
+- `GET /api/books`, `POST /api/books {isbn}`, `DELETE /api/books/:isbn`.
+- `PATCH /api/books/:isbn`: editable fields include `read`, `rating` (integer 1–5) and `readAt` (date `YYYY-MM-DD`), `seriesNo` (integer 1–999, number in the series; `null` removes it, other values give 400), `location` (short text, physical location such as «Living room, shelf 2», up to 80 characters; empty or `null` removes it, longer gives 400). `null` removes rating or date, out of range values give 400. JSON and CSV export and import include them.
+- `POST /api/books/bulk {isbns, action, value}`: action on several books with a single atomic write that goes through the `.bak` copy. `action` is `read`, `unread`, `addGenre` (with `value` the genre; books that already have 5 or already have it are left out) or `delete`. Answers `{done, failed, unchanged, updated, removed, books}`, where `failed` are books no longer present and `unchanged` those already in the requested state; invalid input gives 400.
+- `POST /api/books/restore`: undoes the last deletion, single or multiple. The server keeps in memory, for 60 seconds, the last deleted group with its covers and puts it back as it was, with a single atomic write; answers `{books, skipped}`; 404 if there is nothing or it expired, 409 if the same ISBN was added again meanwhile (not overwritten). No trash on disk.
+- `POST /api/books/:isbn/lookup` («Look up the data again», 13-digit ISBN): if data is missing it queries the sources and fills only the empty fields, otherwise looks only for the cover; answers `{book, sources}` with the outcome per source, 404 if the book is not there.
+- `POST /api/books/lookup-failed`: repeats the lookup for all books with a 13-digit ISBN without data or cover; answers `{retried, found, books}`.
+- `POST /api/books/classify`: recomputes the genres of books not edited by hand; answers `{changed, books}`.
+- `GET /api/lookup/:isbn`: preview from the sources for an ISBN not in the library, without writing anything: `{isbn, title, authors, genres}`, with an empty title if not found.
+- `GET /api/search?title=…&author=…`: finds a book by title and optionally author, when the ISBN is missing, in parallel on Open Library, SBN and Google Books (with `GOOGLE_BOOKS_API_KEY` if set); results interleaved, without repeated ISBNs, at most 8; a failing source does not block the others. `title` is required, otherwise 400. Answers `{candidates, failed}`: `failed` lists the sources that did not answer (`openlibrary`, `sbn`, `googlebooks`), `[]` if all answered, even without results.
+- `POST /api/cover-read` (body: a JPEG, max 2 MB; answers `{title, subtitle, authors, publisher, language, confidence}`; only with `CLAUDE_BIN`).
+
+Export and import:
+
+- `GET /api/books/export?format=json|csv`: attachment with all books. The JSON is `{books, wishlist, notes, goal}` and also includes the wishlist, the notes text (without previous versions) and the goal, with `notes` and `goal` absent if empty or if the file on the server is unreadable. The CSV has only the books: ISBN, title, authors, publisher, year, read, genres, notes, rating, read date, location, series and number in the series (column names and the `sì`/`no` values are in Italian), and protects cells starting with `=`, `+`, `-`, `@`.
+- `GET /api/books/export?format=covers`: attachment `{covers: {<isbn>: <JPEG in base64>}}` with only the covers that cannot be fetched online: those of books added by hand (ISBN `m…`) and those uploaded or cropped from the book page, marked in the book with `coverSource: 'user'`; it stays under the import limit, covers that do not fit are left out.
+- `POST /api/books/import` (body: the exported JSON, max 5 MB; the old form, a list or `{books}`, is accepted too): adds the missing books without overwriting those with the same ISBN and answers `{added, skipped, invalid, wishlistAdded}`. `notes` (text up to 100000 characters) and `goal` (1–999) are optional, values over the limits count as invalid, and they are restored only if empty on the server: then the answer also has `notes` or `goal` with `restored`, with `kept` if the server has different ones (untouched), with `failed` if the file on the server is unreadable. A wish already in the library or wishlist is not added. Wishlist and book covers are not included: «Look up the data again» fetches them. The hand-added covers file is imported with the same endpoint: each entry must be a JPEG of at most 2 MB, goes to a book already there and without a cover, the file name comes from the book's ISBN and never from the file; answers `{covers, skipped}`.
+
+Notes, goal and wishlist:
+
+- `GET /api/notes` and `PUT /api/notes {text, rev}`: a single notepad; `rev` is the revision read, so newer changes are not lost; too long a text or a non-integer `rev` give 400.
+- `GET /api/goal` and `PUT /api/goal {goal}`: yearly reading goal, saved in `DATA_DIR/goal.json`; `goal` is an integer from 1 to 999, other values give 400; without a goal `GET` answers `{goal: null}`.
+- `GET /api/wishlist`, `POST /api/wishlist {isbn}`, `DELETE /api/wishlist/:isbn`: the list of books to buy, separate from the library, saved in `DATA_DIR/wishlist.json` with atomic write and `.bak` copy. `POST` looks up title, authors and cover, answers 201 `{status:'saved', item}`, 200 `{status:'exists', item}` if already on the wishlist and 409 if the ISBN is already in the library; `DELETE` answers 404 if not there.
+- `POST /api/wishlist/amazon {text}`: adds the book from an Amazon link, also inside a shared text: same answers as `POST`, 400 with a message if it is not an Amazon link or has no ISBN-10 (Kindle `B0…` codes have none), 502 if a short link does not open. The server contacts only `amzn.eu` and `amzn.to`, over https with a timeout, and reads only the redirect address.
+- `POST /api/wishlist/restore`: undoes the last removal. The server keeps in memory for 60 seconds the last removed wish with position and cover and puts it back as it was; answers `{item, index}`, 404 if there is nothing or it expired, 409 if meanwhile it is back on the wishlist or in the library. Adding the book with `POST /api/books` removes it from the wishlist.
+
+Each wish has a «Search on Amazon» link (opens `amazon.it/s?k=<ISBN>` in a new tab; for manual codes it searches by title and authors; no call from the server, no affiliate code). Wishes stay out of statistics, filters and reading goal; JSON export and import include them.
+
+## Tests
 
 ```
-node --test
+./ci
 ```

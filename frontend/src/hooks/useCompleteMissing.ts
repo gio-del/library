@@ -6,10 +6,10 @@ import { useBooks } from '../state/books';
 
 export interface RetryResult { book: Book; sources?: Record<string, string> }
 
-/** Cerca di nuovo i dati di un libro già in libreria: il server riempie solo i campi ancora vuoti. */
+/** Looks up again the data of a book already in the library: the server fills only the still empty fields. */
 export const retryLookup = (isbn: string) => api<RetryResult>('POST', `/api/books/${isbn}/lookup`);
 
-/** Pausa fissa tra una richiesta e l'altra, per non esaurire la quota delle fonti (i test la accorciano). */
+/** Fixed pause between requests, so as not to exhaust the sources' quota (tests shorten it). */
 export const pacing = { ms: 1500 };
 
 export interface Summary { completed: number; incomplete: number; unreached: number }

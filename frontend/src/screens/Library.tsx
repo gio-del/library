@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { api, ApiError } from '../lib/api';
 import type { Book } from '../lib/types';
-import { authorCounts, bookGenres, languageCounts, languageOf, locationCounts, locationOf, publisherCounts, publisherOf, hasAuthor, isIncomplete, bookTitle, genreCounts, matchesQuery, matchRead, norm, ratingOf, seriesCounts, seriesKey, seriesOf, groupStarts, sortBooks, type ReadFilter, type SortOrder } from '../lib/books';
+import { authorCounts, bookGenres, languageCounts, languageOf, locationCounts, locationOf, publisherCounts, publisherOf, hasAuthor, isIncomplete, genreLabel, genreValue, bookTitle, genreCounts, matchesQuery, matchRead, norm, ratingOf, seriesCounts, seriesKey, seriesOf, groupStarts, sortBooks, type ReadFilter, type SortOrder } from '../lib/books';
 import { cn } from '../lib/cn';
 import { useBooks, type BulkAction } from '../state/books';
 import { useToast } from '../components/Toast';
@@ -13,19 +13,19 @@ import { Badge, Button, Cover, Input, Msg } from '../components/ui';
 import { Sheet } from '../components/Sheet';
 import { LetterRail, type RailGroup } from '../components/LetterRail';
 
-const STATES: [ReadFilter, string][] = [['all', 'Tutti'], ['toread', 'Da leggere'], ['read', 'Letti']];
-const ORDERS: [SortOrder, string][] = [['recent', 'Aggiunti di recente'], ['read', 'Letti di recente'], ['year', 'Anno di pubblicazione'], ['title', 'Titolo A→Z'], ['author', 'Autore A→Z'], ['rating', 'Voto']];
+const STATES: [ReadFilter, string][] = [['all', 'All'], ['toread', 'To read'], ['read', 'Read']];
+const ORDERS: [SortOrder, string][] = [['recent', 'Recently added'], ['read', 'Recently read'], ['year', 'Publication year'], ['title', 'Title A→Z'], ['author', 'Author A→Z'], ['rating', 'Rating']];
 const DEFAULT_ORDER: SortOrder = 'author';
 const ORDER_KEY = 'library.order';
 
-// L'ordine scelto resta sul telefono: dopo il ricarico si riparte da quello, non dal predefinito.
+// The chosen order stays on the phone: after a reload it starts from that one, not from the default.
 function savedOrder(): SortOrder {
   try {
     const v = localStorage.getItem(ORDER_KEY);
     return ORDERS.some(([o]) => o === v) ? (v as SortOrder) : DEFAULT_ORDER;
   } catch { return DEFAULT_ORDER; }
 }
-function saveOrder(o: SortOrder) { try { localStorage.setItem(ORDER_KEY, o); } catch { /* spazio non disponibile: resta per questa sessione */ } }
+function saveOrder(o: SortOrder) { try { localStorage.setItem(ORDER_KEY, o); } catch { /* storage not available: it lasts for this session */ } }
 
 const MIN_RAIL = 12;
 const LONG_PRESS_MS = 500;
@@ -35,7 +35,7 @@ export function Library() {
   const { toast } = useToast();
   const store = useLibraryView();
   const { key, state: navState } = useLocation();
-  // Tornando dalla scheda di un libro (stessa voce di cronologia) si riprende da dove si era.
+  // Coming back from a book page (same history entry) resumes where we were.
   const saved = useRef(store.current?.key === key ? store.current : null).current;
   const [state, setState] = useState<ReadFilter>(saved?.state ?? 'all');
   const [genre, setGenre] = useState(saved?.genre ?? '');
@@ -63,21 +63,21 @@ export function Library() {
   const view = useRef<Omit<LibraryView, 'scrollY'>>({ key, state, genre, series, location, language, publisher, author, incomplete, minRating, order, query });
   view.current = { key, state, genre, series, location, language, publisher, author, incomplete, minRating, order, query };
 
-  // Un tocco su «Libreria» in alto naviga di nuovo qui (nuova key): azzera ricerca, filtri e posizione.
-  // Dalla scheda del libro si arriva con l'autore scelto nello stato di navigazione.
+  // A tap on «Library» at the top navigates here again (new key): resets search, filters and position.
+  // From the book page we arrive with the chosen author in the navigation state.
   useEffect(() => {
     if (first.current) { first.current = false; if (saved) return; }
     pendingScroll.current = null;
     setState('all'); setGenre(''); setSeries(typeof navState?.series === 'string' ? navState.series : ''); setLocation(''); setLanguage(''); setPublisher(''); setAuthor(typeof navState?.author === 'string' ? navState.author : ''); setIncomplete(false); setMinRating(0); setQuery(''); setOrder(savedOrder()); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
-  // All'uscita dalla Libreria si salvano i filtri e la posizione di scorrimento.
+  // When leaving the Library, filters and scroll position are saved.
   useLayoutEffect(() => () => { store.current = { ...view.current, scrollY: window.scrollY }; }, [store]);
 
   useEffect(() => { load().catch((e: Error & { status?: number }) => { if (e.status !== 401) setErr(e.message); }); }, [load]);
 
   const q = norm(query.trim());
-  // I conteggi dello stato e dei generi tengono conto della ricerca, così i numeri sui chip sono quelli che si vedranno.
+  // The state and genre counts take the search into account, so the numbers on the chips are what will be shown.
   const searched = useMemo(() => books.filter((b) => matchesQuery(b, q)), [books, q]);
   const shown = useMemo(() => sortBooks(searched.filter((b) => matchRead(b, state) && (!genre || bookGenres(b).includes(genre)) && (!series || seriesKey(seriesOf(b)) === seriesKey(series)) && (!location || norm(locationOf(b)) === norm(location)) && (!language || norm(languageOf(b)) === norm(language)) && (!publisher || norm(publisherOf(b)) === norm(publisher)) && (!author || hasAuthor(b, author)) && (!incomplete || isIncomplete(b)) && ratingOf(b) >= minRating), order, series !== ''), [searched, state, genre, series, location, language, publisher, author, incomplete, minRating, order]);
   useEffect(() => {
@@ -85,7 +85,7 @@ export function Library() {
     window.scrollTo({ top: pendingScroll.current });
     pendingScroll.current = null;
   }, [loaded, shown]);
-  // Si agisce solo sui libri scelti che i filtri mostrano ancora.
+  // Actions apply only to the chosen books that the filters still show.
   const selected = useMemo(() => shown.filter((b) => picked.has(b.isbn)).map((b) => b.isbn), [shown, picked]);
   const toggle = (isbn: string) => setPicked((cur) => { const n = new Set(cur); if (!n.delete(isbn)) n.add(isbn); return n; });
   const stopSelecting = () => { setSelecting(false); setPicked(new Set()); };
@@ -103,15 +103,15 @@ export function Library() {
     setBusy(true);
     try {
       const r = await bulk(isbns, action, value);
-      const word = (n: number) => `${n} ${n === 1 ? 'libro' : 'libri'}`;
+      const word = (n: number) => `${n} ${n === 1 ? 'book' : 'books'}`;
       const rest = r.failed + r.unchanged;
       if (action === 'delete' && r.done) {
-        toast(`Eliminati ${word(r.done)}.`, false, { label: 'Annulla', onClick: () => { void api<{ books: Book[] }>('POST', '/api/books/restore').then((x) => { upsertMany(x.books); toast(`Ripristinati ${word(x.books.length)}.`); }, (e: Error) => toast(e.message, true)); } });
+        toast(`Deleted ${word(r.done)}.`, false, { label: 'Undo', onClick: () => { void api<{ books: Book[] }>('POST', '/api/books/restore').then((x) => { upsertMany(x.books); toast(`Restored ${word(x.books.length)}.`); }, (e: Error) => toast(e.message, true)); } });
       } else
-      toast(rest ? `Aggiornati ${word(r.done)}, ${rest} non aggiornati.` : `Aggiornati ${word(r.done)}.`, rest > 0);
+      toast(rest ? `Updated ${word(r.done)}, ${rest} not updated.` : `Updated ${word(r.done)}.`, rest > 0);
       stopSelecting();
     } catch (e) {
-      if ((e as ApiError).status !== 401) toast(`Nessun libro aggiornato: ${isbns.length} non aggiornati. ${(e as Error).message}`, true);
+      if ((e as ApiError).status !== 401) toast(`No book updated: ${isbns.length} not updated. ${(e as Error).message}`, true);
     } finally { setBusy(false); }
   };
   const groups = useMemo(() => groupStarts(shown, order), [shown, order]);
@@ -133,8 +133,8 @@ export function Library() {
 
   let status = '';
   if (err) status = err;
-  else if (loaded && !books.length) status = 'La libreria è vuota. Scansiona un libro per iniziare.';
-  else if (loaded && !shown.length) status = 'Nessun libro corrisponde ai filtri.';
+  else if (loaded && !books.length) status = 'The library is empty. Scan a book to get started.';
+  else if (loaded && !shown.length) status = 'No book matches the filters.';
 
   return (
     <section>
@@ -142,44 +142,44 @@ export function Library() {
         <div className="flex gap-2">
           <div className="relative flex-1">
             <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-muted" />
-            <Input type="search" aria-label="Cerca nella libreria" placeholder="Cerca nella libreria" value={query} onChange={(e) => setQuery(e.target.value)} className="pl-10 pr-11 [&::-webkit-search-cancel-button]:hidden" />
-            {query && <button type="button" aria-label="Cancella la ricerca" onClick={() => setQuery('')} className="absolute right-0 top-0 flex size-12 items-center justify-center text-muted"><X aria-hidden className="size-5" /></button>}
+            <Input type="search" aria-label="Search the library" placeholder="Search books" value={query} onChange={(e) => setQuery(e.target.value)} className="pl-10 pr-11 [&::-webkit-search-cancel-button]:hidden" />
+            {query && <button type="button" aria-label="Clear the search" onClick={() => setQuery('')} className="absolute right-0 top-0 flex size-12 items-center justify-center text-muted"><X aria-hidden className="size-5" /></button>}
           </div>
-          <button type="button" aria-label="Seleziona" aria-pressed={selecting} onClick={() => (selecting ? stopSelecting() : setSelecting(true))} className={cn('flex size-12 shrink-0 items-center justify-center rounded-xl', selecting ? 'bg-gold text-title' : 'bg-plum-2 text-white')}>
+          <button type="button" aria-label="Select" aria-pressed={selecting} onClick={() => (selecting ? stopSelecting() : setSelecting(true))} className={cn('flex size-12 shrink-0 items-center justify-center rounded-xl', selecting ? 'bg-gold text-title' : 'bg-plum-2 text-white')}>
             <CheckSquare aria-hidden />
           </button>
-          <button type="button" aria-label="Filtri" onClick={() => setOpen(true)} className="relative flex size-12 shrink-0 items-center justify-center rounded-xl bg-plum-2 text-white">
+          <button type="button" aria-label="Filters" onClick={() => setOpen(true)} className="relative flex size-12 shrink-0 items-center justify-center rounded-xl bg-plum-2 text-white">
             <SlidersHorizontal aria-hidden />
             {(genre || series || location || language || publisher || author || incomplete || minRating > 0) && <span aria-hidden data-testid="filter-dot" className="absolute right-2 top-2 size-2.5 rounded-full bg-gold ring-2 ring-plum-2" />}
           </button>
         </div>
-        <div role="group" aria-label="Stato" className="mt-2 grid grid-cols-3 gap-1 rounded-xl bg-lilac-soft p-1">
+        <div role="group" aria-label="Status" className="mt-2 grid grid-cols-3 gap-1 rounded-xl bg-lilac-soft p-1">
           {STATES.map(([f, label]) => (
             <button key={f} type="button" aria-pressed={state === f} onClick={() => setState(f)} className={cn('min-h-11 min-w-0 rounded-lg px-1 text-center text-sm font-medium leading-tight', state === f ? 'bg-plum text-white' : 'text-title')}>{label} ({count(f)})</button>
           ))}
         </div>
         {(genre || series || location || language || publisher || author || incomplete || minRating > 0 || q) && (
           <div data-testid="active-filters" className="mt-2 flex flex-wrap gap-2">
-            {q && <button type="button" onClick={() => setQuery('')} aria-label={`Togli il filtro Testo ${query.trim()}`} className="flex min-h-11 max-w-full items-center gap-1.5 rounded-full bg-gold px-4 text-sm font-medium text-title"><span className="min-w-0 [overflow-wrap:anywhere]">Testo {query.trim()}</span><X aria-hidden className="size-4 shrink-0" /></button>}
-            {genre && <button type="button" onClick={() => setGenre('')} aria-label={`Togli il filtro ${genre}`} className="flex min-h-11 max-w-full items-center gap-1.5 rounded-full bg-gold px-4 text-sm font-medium text-title"><span className="min-w-0 [overflow-wrap:anywhere]">{genre}</span><X aria-hidden className="size-4 shrink-0" /></button>}
-            {series && <button type="button" onClick={() => setSeries('')} aria-label={`Togli il filtro Collana ${series}`} className="flex min-h-11 max-w-full items-center gap-1.5 rounded-full bg-gold px-4 text-sm font-medium text-title"><span className="min-w-0 [overflow-wrap:anywhere]">Collana {series}</span><X aria-hidden className="size-4 shrink-0" /></button>}
-            {location && <button type="button" onClick={() => setLocation('')} aria-label={`Togli il filtro Posizione ${location}`} className="flex min-h-11 max-w-full items-center gap-1.5 rounded-full bg-gold px-4 text-sm font-medium text-title"><span className="min-w-0 [overflow-wrap:anywhere]">Posizione {location}</span><X aria-hidden className="size-4 shrink-0" /></button>}
-            {language && <button type="button" onClick={() => setLanguage('')} aria-label={`Togli il filtro Lingua ${language}`} className="flex min-h-11 max-w-full items-center gap-1.5 rounded-full bg-gold px-4 text-sm font-medium text-title"><span className="min-w-0 [overflow-wrap:anywhere]">Lingua {language}</span><X aria-hidden className="size-4 shrink-0" /></button>}
-            {publisher && <button type="button" onClick={() => setPublisher('')} aria-label={`Togli il filtro Editore ${publisher}`} className="flex min-h-11 max-w-full items-center gap-1.5 rounded-full bg-gold px-4 text-sm font-medium text-title"><span className="min-w-0 [overflow-wrap:anywhere]">Editore {publisher}</span><X aria-hidden className="size-4 shrink-0" /></button>}
-            {author && <button type="button" onClick={() => setAuthor('')} aria-label={`Togli il filtro Autore ${author}`} className="flex min-h-11 max-w-full items-center gap-1.5 rounded-full bg-gold px-4 text-sm font-medium text-title"><span className="min-w-0 [overflow-wrap:anywhere]">Autore {author}</span><X aria-hidden className="size-4 shrink-0" /></button>}
-            {incomplete && <button type="button" onClick={() => setIncomplete(false)} aria-label="Togli il filtro Da completare" className="flex min-h-11 max-w-full items-center gap-1.5 rounded-full bg-gold px-4 text-sm font-medium text-title"><span className="min-w-0">Da completare</span><X aria-hidden className="size-4 shrink-0" /></button>}
-            {minRating > 0 && <button type="button" onClick={() => setMinRating(0)} aria-label={`Togli il filtro Voto minimo ${minRating}`} className="flex min-h-11 max-w-full items-center gap-1.5 rounded-full bg-gold px-4 text-sm font-medium text-title"><span className="min-w-0">Voto minimo {minRating}</span><X aria-hidden className="size-4 shrink-0" /></button>}
+            {q && <button type="button" onClick={() => setQuery('')} aria-label={`Remove filter Text ${query.trim()}`} className="flex min-h-11 max-w-full items-center gap-1.5 rounded-full bg-gold px-4 text-sm font-medium text-title"><span className="min-w-0 [overflow-wrap:anywhere]">Text {query.trim()}</span><X aria-hidden className="size-4 shrink-0" /></button>}
+            {genre && <button type="button" onClick={() => setGenre('')} aria-label={`Remove filter ${genreLabel(genre)}`} className="flex min-h-11 max-w-full items-center gap-1.5 rounded-full bg-gold px-4 text-sm font-medium text-title"><span className="min-w-0 [overflow-wrap:anywhere]">{genreLabel(genre)}</span><X aria-hidden className="size-4 shrink-0" /></button>}
+            {series && <button type="button" onClick={() => setSeries('')} aria-label={`Remove filter Series ${series}`} className="flex min-h-11 max-w-full items-center gap-1.5 rounded-full bg-gold px-4 text-sm font-medium text-title"><span className="min-w-0 [overflow-wrap:anywhere]">Series {series}</span><X aria-hidden className="size-4 shrink-0" /></button>}
+            {location && <button type="button" onClick={() => setLocation('')} aria-label={`Remove filter Location ${location}`} className="flex min-h-11 max-w-full items-center gap-1.5 rounded-full bg-gold px-4 text-sm font-medium text-title"><span className="min-w-0 [overflow-wrap:anywhere]">Location {location}</span><X aria-hidden className="size-4 shrink-0" /></button>}
+            {language && <button type="button" onClick={() => setLanguage('')} aria-label={`Remove filter Language ${language}`} className="flex min-h-11 max-w-full items-center gap-1.5 rounded-full bg-gold px-4 text-sm font-medium text-title"><span className="min-w-0 [overflow-wrap:anywhere]">Language {language}</span><X aria-hidden className="size-4 shrink-0" /></button>}
+            {publisher && <button type="button" onClick={() => setPublisher('')} aria-label={`Remove filter Publisher ${publisher}`} className="flex min-h-11 max-w-full items-center gap-1.5 rounded-full bg-gold px-4 text-sm font-medium text-title"><span className="min-w-0 [overflow-wrap:anywhere]">Publisher {publisher}</span><X aria-hidden className="size-4 shrink-0" /></button>}
+            {author && <button type="button" onClick={() => setAuthor('')} aria-label={`Remove filter Author ${author}`} className="flex min-h-11 max-w-full items-center gap-1.5 rounded-full bg-gold px-4 text-sm font-medium text-title"><span className="min-w-0 [overflow-wrap:anywhere]">Author {author}</span><X aria-hidden className="size-4 shrink-0" /></button>}
+            {incomplete && <button type="button" onClick={() => setIncomplete(false)} aria-label="Remove filter Incomplete" className="flex min-h-11 max-w-full items-center gap-1.5 rounded-full bg-gold px-4 text-sm font-medium text-title"><span className="min-w-0">Incomplete</span><X aria-hidden className="size-4 shrink-0" /></button>}
+            {minRating > 0 && <button type="button" onClick={() => setMinRating(0)} aria-label={`Remove filter Minimum rating ${minRating}`} className="flex min-h-11 max-w-full items-center gap-1.5 rounded-full bg-gold px-4 text-sm font-medium text-title"><span className="min-w-0">Minimum rating {minRating}</span><X aria-hidden className="size-4 shrink-0" /></button>}
           </div>
         )}
       </div>
 
       {status && <Msg text={status} error={!!err} />}
-      <p aria-live="polite" className="sr-only">{loaded && shown.length ? `${shown.length} ${shown.length === 1 ? 'libro' : 'libri'}` : ''}</p>
+      <p aria-live="polite" className="sr-only">{loaded && shown.length ? `${shown.length} ${shown.length === 1 ? 'book' : 'books'}` : ''}</p>
       <ul className={cn('m-0 grid list-none grid-cols-2 gap-3 p-0 pt-2 sm:grid-cols-3', selecting && 'pb-44')}>
         {shown.map((b) => (
           <li key={b.isbn} id={`libro-${b.isbn}`}>
             {selecting ? (
-              <button type="button" aria-pressed={picked.has(b.isbn)} aria-label={`Seleziona ${bookTitle(b)}`} onClick={() => toggle(b.isbn)} className={cn('relative isolate flex h-full w-full min-w-0 flex-col gap-1.5 rounded-xl bg-paper p-2 text-left shadow-sm', picked.has(b.isbn) && 'ring-4 ring-plum')}>
+              <button type="button" aria-pressed={picked.has(b.isbn)} aria-label={`Select ${bookTitle(b)}`} onClick={() => toggle(b.isbn)} className={cn('relative isolate flex h-full w-full min-w-0 flex-col gap-1.5 rounded-xl bg-paper p-2 text-left shadow-sm', picked.has(b.isbn) && 'ring-4 ring-plum')}>
                 <span aria-hidden className={cn('absolute right-3.5 top-3.5 z-10 flex size-7 items-center justify-center rounded-full border-2 border-plum shadow', picked.has(b.isbn) ? 'bg-plum text-white' : 'bg-paper')}>{picked.has(b.isbn) && <Check className="size-4" />}</span>
                 <Badge read={b.read} className="absolute left-3.5 top-3.5 z-10 shadow" />
                 <Cover book={b}>{bookTitle(b)}</Cover>
@@ -199,105 +199,105 @@ export function Library() {
       </ul>
 
       {selecting && (
-        <div role="toolbar" aria-label="Azioni sui libri selezionati" className="fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-2xl rounded-t-2xl border-t border-lilac/60 bg-paper p-3 shadow-xl">
+        <div role="toolbar" aria-label="Actions on the selected books" className="fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-2xl rounded-t-2xl border-t border-lilac/60 bg-paper p-3 shadow-xl">
           <div className="mb-2 flex items-center justify-between gap-2">
-            <p aria-live="polite" className="min-w-0 font-semibold text-title">{selected.length} {selected.length === 1 ? 'selezionato' : 'selezionati'}</p>
+            <p aria-live="polite" className="min-w-0 font-semibold text-title">{selected.length} selected</p>
             <div className="flex gap-2">
-              <button type="button" onClick={() => setPicked(new Set(shown.map((b) => b.isbn)))} className="min-h-11 rounded-xl bg-lilac-soft px-3 text-sm font-medium text-title">Seleziona tutti i visibili</button>
-              <button type="button" aria-label="Fine selezione" onClick={stopSelecting} className="flex size-11 items-center justify-center rounded-xl bg-lilac-soft text-title"><X aria-hidden /></button>
+              <button type="button" onClick={() => setPicked(new Set(shown.map((b) => b.isbn)))} className="min-h-11 rounded-xl bg-lilac-soft px-3 text-sm font-medium text-title">Select all shown</button>
+              <button type="button" aria-label="End selection" onClick={stopSelecting} className="flex size-11 items-center justify-center rounded-xl bg-lilac-soft text-title"><X aria-hidden /></button>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-2">
-            <Button disabled={!selected.length || busy} onClick={() => void run('read')}>Segna come letti</Button>
-            <Button disabled={!selected.length || busy} onClick={() => void run('unread')}>Segna da leggere</Button>
-            <Button variant="ghost" disabled={!selected.length || busy} onClick={() => setGenreOpen(true)}>Aggiungi genere</Button>
-            <Button variant="danger" disabled={!selected.length || busy} onClick={() => setConfirmDelete(true)}>Elimina</Button>
+            <Button disabled={!selected.length || busy} onClick={() => void run('read')}>Mark as read</Button>
+            <Button disabled={!selected.length || busy} onClick={() => void run('unread')}>Mark as unread</Button>
+            <Button variant="ghost" disabled={!selected.length || busy} onClick={() => setGenreOpen(true)}>Add genre</Button>
+            <Button variant="danger" disabled={!selected.length || busy} onClick={() => setConfirmDelete(true)}>Delete</Button>
           </div>
         </div>
       )}
-      <Confirm open={confirmDelete} onOpenChange={setConfirmDelete} title="Eliminare i libri?" action="Elimina" danger onConfirm={() => void run('delete')}>
-        {selected.length === 1 ? 'Verrà eliminato 1 libro dalla libreria.' : `Verranno eliminati ${selected.length} libri dalla libreria.`} L’azione non si può annullare.
+      <Confirm open={confirmDelete} onOpenChange={setConfirmDelete} title="Delete the books?" action="Delete" danger onConfirm={() => void run('delete')}>
+        {selected.length === 1 ? '1 book will be deleted from the library.' : `${selected.length} books will be deleted from the library.`} This cannot be undone.
       </Confirm>
-      <Sheet open={genreOpen} onOpenChange={setGenreOpen} title="Aggiungi genere">
-        <div role="group" aria-label="Genere da aggiungere" className="flex flex-col gap-2">
+      <Sheet open={genreOpen} onOpenChange={setGenreOpen} title="Add genre">
+        <div role="group" aria-label="Genre to add" className="flex flex-col gap-2">
           {genreCounts(books, 'all', '').map(([g]) => (
-            <button key={g} type="button" onClick={() => { setGenreOpen(false); void run('addGenre', g); }} className="flex min-h-12 items-center rounded-xl bg-lilac-soft px-4 text-left font-medium text-title [overflow-wrap:anywhere]">{g}</button>
+            <button key={g} type="button" onClick={() => { setGenreOpen(false); void run('addGenre', g); }} className="flex min-h-12 items-center rounded-xl bg-lilac-soft px-4 text-left font-medium text-title [overflow-wrap:anywhere]">{genreLabel(g)}</button>
           ))}
         </div>
-        <form className="mt-4 flex gap-2" onSubmit={(e) => { e.preventDefault(); const g = newGenre.trim(); if (!g) return; setNewGenre(''); setGenreOpen(false); void run('addGenre', g); }}>
-          <Input aria-label="Nuovo genere" placeholder="Nuovo genere" maxLength={40} value={newGenre} onChange={(e) => setNewGenre(e.target.value)} />
-          <Button type="submit" disabled={!newGenre.trim()}>Aggiungi</Button>
+        <form className="mt-4 flex gap-2" onSubmit={(e) => { e.preventDefault(); const g = genreValue(newGenre.trim()); if (!g) return; setNewGenre(''); setGenreOpen(false); void run('addGenre', g); }}>
+          <Input aria-label="New genre" placeholder="New genre" maxLength={40} value={newGenre} onChange={(e) => setNewGenre(e.target.value)} />
+          <Button type="submit" disabled={!newGenre.trim()}>Add</Button>
         </form>
       </Sheet>
       {groups.length > 1 && shown.length >= MIN_RAIL && <LetterRail groups={groups} letters={order !== 'recent'} onJump={jump} />}
-      <Sheet open={open} onOpenChange={setOpen} title="Filtri">
-        <p className="mb-2 text-sm font-medium text-muted">Ordina per</p>
-        <div role="group" aria-label="Ordina per" className="mb-4 flex flex-col gap-2">
+      <Sheet open={open} onOpenChange={setOpen} title="Filters">
+        <p className="mb-2 text-sm font-medium text-muted">Sort by</p>
+        <div role="group" aria-label="Sort by" className="mb-4 flex flex-col gap-2">
           {ORDERS.map(([o, label]) => (
             <button key={o} type="button" aria-pressed={order === o} onClick={() => { setOrder(o); saveOrder(o); }} className={cn('flex min-h-12 items-center rounded-xl px-4 text-left font-medium', order === o ? 'bg-plum text-white' : 'bg-lilac-soft text-title')}>{label}</button>
           ))}
         </div>
-        <p className="mb-2 text-sm font-medium text-muted">Voto minimo</p>
-        <div role="group" aria-label="Voto minimo" className="mb-4 grid grid-cols-3 gap-2">
+        <p className="mb-2 text-sm font-medium text-muted">Minimum rating</p>
+        <div role="group" aria-label="Minimum rating" className="mb-4 grid grid-cols-3 gap-2">
           {[0, 1, 2, 3, 4, 5].map((n) => (
-            <button key={n} type="button" aria-pressed={minRating === n} onClick={() => setMinRating(n)} className={cn('min-h-12 rounded-xl px-2 text-center font-medium', minRating === n ? 'bg-plum text-white' : 'bg-lilac-soft text-title')}>{n ? `${n} ${n === 1 ? 'stella' : 'stelle'}` : 'Tutti'}</button>
+            <button key={n} type="button" aria-pressed={minRating === n} onClick={() => setMinRating(n)} className={cn('min-h-12 rounded-xl px-2 text-center font-medium', minRating === n ? 'bg-plum text-white' : 'bg-lilac-soft text-title')}>{n ? `${n} ${n === 1 ? 'star' : 'stars'}` : 'All'}</button>
           ))}
         </div>
-        <p className="mb-2 text-sm font-medium text-muted">Dati mancanti</p>
-        <div role="group" aria-label="Dati mancanti" className="mb-4 flex flex-col gap-2">
-          <GenreRow label="Da completare" count={incompleteCount} on={incomplete} onPick={() => { setIncomplete(!incomplete); setOpen(false); }} />
+        <p className="mb-2 text-sm font-medium text-muted">Missing data</p>
+        <div role="group" aria-label="Missing data" className="mb-4 flex flex-col gap-2">
+          <GenreRow label="Incomplete" count={incompleteCount} on={incomplete} onPick={() => { setIncomplete(!incomplete); setOpen(false); }} />
         </div>
-        <p className="mb-2 text-sm font-medium text-muted">Genere</p>
-        <div role="group" aria-label="Genere" className="flex flex-col gap-2">
-          <GenreRow label="Tutti i generi" count={count(state)} on={genre === ''} onPick={() => { setGenre(''); setOpen(false); }} />
-          {genres.map(([g, c]) => <GenreRow key={g} label={g} count={c} on={genre === g} onPick={() => { setGenre(g); setOpen(false); }} />)}
+        <p className="mb-2 text-sm font-medium text-muted">Genre</p>
+        <div role="group" aria-label="Genre" className="flex flex-col gap-2">
+          <GenreRow label="All genres" count={count(state)} on={genre === ''} onPick={() => { setGenre(''); setOpen(false); }} />
+          {genres.map(([g, c]) => <GenreRow key={g} label={genreLabel(g)} count={c} on={genre === g} onPick={() => { setGenre(g); setOpen(false); }} />)}
         </div>
         {seriesList.length > 0 && (
           <>
-            <p className="mb-2 mt-4 text-sm font-medium text-muted">Collana</p>
-            <div role="group" aria-label="Collana" className="flex flex-col gap-2">
-              <GenreRow label="Tutte le collane" count={count(state)} on={series === ''} onPick={() => { setSeries(''); setOpen(false); }} />
+            <p className="mb-2 mt-4 text-sm font-medium text-muted">Series</p>
+            <div role="group" aria-label="Series" className="flex flex-col gap-2">
+              <GenreRow label="All series" count={count(state)} on={series === ''} onPick={() => { setSeries(''); setOpen(false); }} />
               {seriesList.map(([s, c]) => <GenreRow key={s} label={s} count={c} on={series === s} onPick={() => { setSeries(s); setOpen(false); }} />)}
             </div>
           </>
         )}
         {(locationList.length > 0 || location !== '') && (
           <>
-            <p className="mb-2 mt-4 text-sm font-medium text-muted">Posizione</p>
-            <div role="group" aria-label="Posizione" className="flex flex-col gap-2">
-              <GenreRow label="Tutte le posizioni" count={count(state)} on={location === ''} onPick={() => { setLocation(''); setOpen(false); }} />
+            <p className="mb-2 mt-4 text-sm font-medium text-muted">Location</p>
+            <div role="group" aria-label="Location" className="flex flex-col gap-2">
+              <GenreRow label="All locations" count={count(state)} on={location === ''} onPick={() => { setLocation(''); setOpen(false); }} />
               {locationList.map(([s, c]) => <GenreRow key={s} label={s} count={c} on={norm(location) === norm(s)} onPick={() => { setLocation(s); setOpen(false); }} />)}
             </div>
           </>
         )}
         {(languageList.length >= 2 || language !== '') && (
           <>
-            <p className="mb-2 mt-4 text-sm font-medium text-muted">Lingua</p>
-            <div role="group" aria-label="Lingua" className="flex flex-col gap-2">
-              <GenreRow label="Tutte le lingue" count={count(state)} on={language === ''} onPick={() => { setLanguage(''); setOpen(false); }} />
+            <p className="mb-2 mt-4 text-sm font-medium text-muted">Language</p>
+            <div role="group" aria-label="Language" className="flex flex-col gap-2">
+              <GenreRow label="All languages" count={count(state)} on={language === ''} onPick={() => { setLanguage(''); setOpen(false); }} />
               {languageList.map(([s, c]) => <GenreRow key={s} label={s} count={c} on={norm(language) === norm(s)} onPick={() => { setLanguage(s); setOpen(false); }} />)}
             </div>
           </>
         )}
         {(publisherList.length >= 2 || publisher !== '') && (
           <>
-            <p className="mb-2 mt-4 text-sm font-medium text-muted">Editore</p>
-            <div role="group" aria-label="Editore" className="flex flex-col gap-2">
-              <GenreRow label="Tutti gli editori" count={count(state)} on={publisher === ''} onPick={() => { setPublisher(''); setOpen(false); }} />
+            <p className="mb-2 mt-4 text-sm font-medium text-muted">Publisher</p>
+            <div role="group" aria-label="Publisher" className="flex flex-col gap-2">
+              <GenreRow label="All publishers" count={count(state)} on={publisher === ''} onPick={() => { setPublisher(''); setOpen(false); }} />
               {publisherList.map(([s, c]) => <GenreRow key={s} label={s} count={c} on={norm(publisher) === norm(s)} onPick={() => { setPublisher(s); setOpen(false); }} />)}
             </div>
           </>
         )}
         {authorList.length > 0 && (
           <>
-            <p className="mb-2 mt-4 text-sm font-medium text-muted">Autore</p>
-            <div role="group" aria-label="Autore" className="flex flex-col gap-2">
-              <GenreRow label="Tutti gli autori" count={count(state)} on={author === ''} onPick={() => { setAuthor(''); setOpen(false); }} />
+            <p className="mb-2 mt-4 text-sm font-medium text-muted">Author</p>
+            <div role="group" aria-label="Author" className="flex flex-col gap-2">
+              <GenreRow label="All authors" count={count(state)} on={author === ''} onPick={() => { setAuthor(''); setOpen(false); }} />
               {authorList.map(([a, c]) => <GenreRow key={a} label={a} count={c} on={norm(author) === norm(a)} onPick={() => { setAuthor(a); setOpen(false); }} />)}
             </div>
           </>
         )}
-        <button type="button" disabled={!active} onClick={() => { setState('all'); setGenre(''); setSeries(''); setLocation(''); setLanguage(''); setPublisher(''); setAuthor(''); setIncomplete(false); setMinRating(0); setQuery(''); setOrder(DEFAULT_ORDER); saveOrder(DEFAULT_ORDER); setOpen(false); }} className="mt-4 min-h-11 w-full rounded-xl bg-lilac-soft font-medium text-title disabled:opacity-50">Azzera tutto</button>
+        <button type="button" disabled={!active} onClick={() => { setState('all'); setGenre(''); setSeries(''); setLocation(''); setLanguage(''); setPublisher(''); setAuthor(''); setIncomplete(false); setMinRating(0); setQuery(''); setOrder(DEFAULT_ORDER); saveOrder(DEFAULT_ORDER); setOpen(false); }} className="mt-4 min-h-11 w-full rounded-xl bg-lilac-soft font-medium text-title disabled:opacity-50">Reset all</button>
       </Sheet>
     </section>
   );

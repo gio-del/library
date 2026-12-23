@@ -9,7 +9,7 @@ const { createServer, readConfig } = require('../server');
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status });
 
-// Open Library finto: 9780306406157 trovato, 9780804429573 non trovato, 9781234567897 timeout.
+// Fake Open Library: 9780306406157 found, 9780804429573 not found, 9781234567897 timeout.
 function fakeFetch(url) {
   const u = String(url);
   if (u.includes('9781234567897')) return Promise.reject(new DOMException('timeout', 'TimeoutError'));
@@ -33,12 +33,12 @@ async function start(t, fetchFn = fakeFetch) {
   return { call, login, dataDir, base };
 }
 
-test('la configurazione rifiuta di partire senza password e ascolta in locale', () => {
+test('the configuration refuses to start without a password and listens locally', () => {
   assert.throws(() => readConfig({}), /password/);
   assert.strictEqual(readConfig({ AUTH_PASSWORD: 'x' }).host, '127.0.0.1');
 });
 
-test('API e copertine senza sessione: 401; stato libero', async (t) => {
+test('API and covers without session: 401; status is public', async (t) => {
   const { call } = await start(t);
   assert.strictEqual((await call('GET', '/api/auth/status')).status, 200);
   for (const [m, p] of [['GET', '/api/books'], ['POST', '/api/books'], ['DELETE', '/api/books/9780306406157'], ['GET', '/covers/9780306406157.jpg']]) {
@@ -46,7 +46,7 @@ test('API e copertine senza sessione: 401; stato libero', async (t) => {
   }
 });
 
-test('login: password errata 401, cookie sicuro, limite ai tentativi, logout', async (t) => {
+test('login: wrong password 401, secure cookie, attempt limit, logout', async (t) => {
   const { call } = await start(t);
   const ok = await call('POST', '/api/login', { password: 'segreto' });
   assert.strictEqual(ok.status, 200);
@@ -60,7 +60,7 @@ test('login: password errata 401, cookie sicuro, limite ai tentativi, logout', a
   assert.strictEqual((await call('POST', '/api/login', { password: 'segreto' })).status, 429);
 });
 
-test('POST libro: trovato (con copertina), duplicato, ISBN non valido, non trovato, timeout', async (t) => {
+test('POST book: found (with cover), duplicate, invalid ISBN, not found, timeout', async (t) => {
   const { call, login, dataDir } = await start(t);
   const c = await login();
   let r = await call('POST', '/api/books', { isbn: '0-306-40615-2' }, c);
@@ -89,24 +89,24 @@ test('POST libro: trovato (con copertina), duplicato, ISBN non valido, non trova
   assert.strictEqual((await call('DELETE', '/api/books/9780306406157', undefined, c)).status, 404);
 });
 
-test('richiesta troppo grande: 413; pagine statiche con CSP', async (t) => {
+test('request too large: 413; static pages with CSP', async (t) => {
   const { call, login } = await start(t);
   const c = await login();
   assert.strictEqual((await call('POST', '/api/books', { isbn: 'x'.repeat(10000) }, c)).status, 413);
   const home = await call('GET', '/');
   assert.strictEqual(home.status, 200);
   assert.match(home.headers.get('content-security-policy'), /default-src 'self'/);
-  assert.match(home.headers.get('content-security-policy'), /img-src 'self' blob:;/); // la foto da ritagliare è un URL blob: (#65)
+  assert.match(home.headers.get('content-security-policy'), /img-src 'self' blob:;/); // the photo to crop is a blob: URL (#65)
   assert.strictEqual((await call('GET', '/../server.js')).status, 404);
 });
 
-test('app installabile: manifest, icone e sw.js senza sessione; il resto resta chiuso', async (t) => {
+test('installable app: manifest, icons and sw.js without session; the rest stays closed', async (t) => {
   const { call } = await start(t);
   const res = await call('GET', '/manifest.webmanifest');
   assert.strictEqual(res.status, 200);
   assert.match(res.headers.get('content-type'), /^application\/manifest\+json/);
   const m = await res.json();
-  assert.strictEqual(m.name, 'Libreria');
+  assert.strictEqual(m.name, 'Library');
   assert.strictEqual(m.start_url, '/');
   assert.strictEqual(m.display, 'standalone');
   for (const size of ['192x192', '512x512']) {
@@ -130,7 +130,7 @@ test('app installabile: manifest, icone e sw.js senza sessione; il resto resta c
   }
 });
 
-test('logo: senza sessione; quello dei dati se c\'è (png prima di jpg), altrimenti l\'emblema', async (t) => {
+test('logo: without session; the one in the data dir if present (png before jpg), otherwise the emblem', async (t) => {
   const { call, dataDir } = await start(t);
   const emblem = fs.readFileSync(path.join(__dirname, '..', 'public', 'emblem.png'));
   const get = async () => { const r = await call('GET', '/logo'); return [r.status, r.headers.get('content-type'), Buffer.from(await r.arrayBuffer())]; };
@@ -144,7 +144,7 @@ test('logo: senza sessione; quello dei dati se c\'è (png prima di jpg), altrime
   assert.strictEqual((await call('POST', '/logo')).status, 405);
 });
 
-test('GET libro e anteprima: presente, ISBN-10 equivalente, assente, non valido, senza sessione; nessuna scrittura', async (t) => {
+test('GET book and preview: present, equivalent ISBN-10, missing, invalid, without session; no writes', async (t) => {
   const { call, login, dataDir } = await start(t);
   assert.strictEqual((await call('GET', '/api/books/9780306406157')).status, 401);
   assert.strictEqual((await call('GET', '/api/lookup/9780306406157')).status, 401);
@@ -169,7 +169,7 @@ test('GET libro e anteprima: presente, ISBN-10 equivalente, assente, non valido,
   assert.strictEqual(fs.existsSync(path.join(dataDir, 'covers', '9780804429573.jpg')), false);
 });
 
-test('«Cerca di nuovo» su un libro con dati ma senza copertina la aggiunge', async (t) => {
+test('«Look up again» on a book with data but no cover adds it', async (t) => {
   let amazonUp = false;
   const f = (url) => {
     const u = String(url);
@@ -188,7 +188,7 @@ test('«Cerca di nuovo» su un libro con dati ma senza copertina la aggiunge', a
   assert.ok(fs.existsSync(path.join(dataDir, 'covers', '9780306406157.jpg')));
 });
 
-test('«Cerca di nuovo» su tutti include i libri senza copertina', async (t) => {
+test('«Look up again» on all includes books without a cover', async (t) => {
   let amazonUp = false;
   const f = (url) => {
     const u = String(url);
@@ -204,7 +204,7 @@ test('«Cerca di nuovo» su tutti include i libri senza copertina', async (t) =>
   assert.strictEqual(r.books[0].cover, '9780306406157.jpg');
 });
 
-test('letto / non letto: default da leggere, PATCH, persistenza, tocchi ripetuti, errori', async (t) => {
+test('read / unread: unread by default, PATCH, persistence, repeated taps, errors', async (t) => {
   const { call, login } = await start(t);
   const sid = await login();
   const isbn = '9780306406157';
@@ -224,7 +224,7 @@ test('letto / non letto: default da leggere, PATCH, persistenza, tocchi ripetuti
   assert.strictEqual((await (await call('PATCH', `/api/books/${isbn}`, { read: false }, sid)).json()).book.read, false);
 });
 
-test('voto e data di lettura: validati, salvati, azzerabili', async (t) => {
+test('rating and read date: validated, saved, clearable', async (t) => {
   const { call, login } = await start(t);
   const sid = await login();
   const isbn = '9780306406157';
@@ -244,7 +244,7 @@ test('voto e data di lettura: validati, salvati, azzerabili', async (t) => {
   assert.match(csv, /2026-10-29/);
 });
 
-test('scheda: modifica campi con PATCH e cambio copertina con PUT', async (t) => {
+test('book page: edit fields with PATCH and change cover with PUT', async (t) => {
   const { call, login, dataDir } = await start(t);
   const sid = await login();
   const isbn = '9780306406157';
@@ -267,7 +267,7 @@ test('scheda: modifica campi con PATCH e cambio copertina con PUT', async (t) =>
   assert.strictEqual(nobody.status, 401);
 });
 
-test('note: salvataggio, ricarica e versione sovrascritta recuperabile', async (t) => {
+test('notes: save, reload and recoverable overwritten version', async (t) => {
   const { call, login } = await start(t);
   assert.strictEqual((await call('GET', '/api/notes')).status, 401);
   const c = await login();
@@ -278,7 +278,7 @@ test('note: salvataggio, ricarica e versione sovrascritta recuperabile', async (
   assert.strictEqual(r.overwritten, false);
   r = await (await call('PUT', '/api/notes', { text: 'Dune\nEmma', rev: 1 }, c)).json();
   assert.strictEqual(r.history.length, 0);
-  // secondo dispositivo, ancora fermo alla revisione 1
+  // second device, still at revision 1
   r = await (await call('PUT', '/api/notes', { text: 'Altro', rev: 1 }, c)).json();
   assert.strictEqual(r.overwritten, true);
   assert.strictEqual(r.history[0].text, 'Dune\nEmma');
@@ -287,7 +287,7 @@ test('note: salvataggio, ricarica e versione sovrascritta recuperabile', async (
   assert.strictEqual((await call('PUT', '/api/notes', { text: 5, rev: 0 }, c)).status, 400);
 });
 
-test('obiettivo di lettura: sessione, validazione e persistenza', async (t) => {
+test('reading goal: session, validation and persistence', async (t) => {
   const { call, login, dataDir } = await start(t);
   assert.strictEqual((await call('GET', '/api/goal')).status, 401);
   assert.strictEqual((await call('PUT', '/api/goal', { goal: 5 })).status, 401);
@@ -300,7 +300,7 @@ test('obiettivo di lettura: sessione, validazione e persistenza', async (t) => {
   assert.deepStrictEqual(fs.readdirSync(dataDir).filter((f) => f.endsWith('.tmp')), []);
 });
 
-test('generi: classificati dalle fonti, correzione a mano non sovrascritta dalla riclassificazione', async (t) => {
+test('genres: classified from the sources, manual correction not overwritten by reclassification', async (t) => {
   const f = (url) => (String(url).includes('/isbn/9780306406157.json')
     ? json({ title: 'T', authors: [], subjects: ['Horror tales', 'Ghost stories', 'Quilting'] })
     : fakeFetch(url));
@@ -317,7 +317,7 @@ test('generi: classificati dalle fonti, correzione a mano non sovrascritta dalla
   assert.deepStrictEqual(r.books[0].genres, ['Romance']);
 });
 
-test('generi: libro già presente senza generi viene classificato, senza indizi nessun genere, mai «Altro»', async (t) => {
+test('genres: an existing book without genres is classified, with no clue no genre, never «Altro»', async (t) => {
   const { classify } = require('../lib/genres');
   assert.deepStrictEqual(classify([]), [], 'senza indizi: da classificare');
   assert.deepStrictEqual(classify([], { dewey: '823.7' }), ['Narrativa']);
@@ -350,7 +350,7 @@ test('generi: libro già presente senza generi viene classificato, senza indizi 
   assert.deepStrictEqual(r.books[0].genres, ['Fantascienza']);
 });
 
-test('libro a mano senza ISBN: aggiunta, doppione, ricerca, scheda, copertina, eliminazione', async (t) => {
+test('manual book without ISBN: add, duplicate, search, book page, cover, delete', async (t) => {
   const { call, login } = await start(t);
   const c = await login();
   assert.strictEqual((await call('POST', '/api/books', { manual: true, title: '  ' }, c)).status, 400);
@@ -360,16 +360,16 @@ test('libro a mano senza ISBN: aggiunta, doppione, ricerca, scheda, copertina, e
   assert.match(book.isbn, /^m[0-9a-f]{12}$/);
   assert.strictEqual(book.manual, true);
   assert.strictEqual(book.notes, 'regalo');
-  // doppione: stesso titolo e autore, anche con maiuscole diverse
+  // duplicate: same title and author, even with different case
   const d = await call('POST', '/api/books', { manual: true, title: 'il gattopardo', authors: ['tomasi'] }, c);
   assert.strictEqual(d.status, 409);
   assert.strictEqual((await d.json()).book.isbn, book.isbn);
   assert.strictEqual((await call('POST', '/api/books', { manual: true, title: 'il gattopardo', authors: ['tomasi'], force: true }, c)).status, 201);
-  // ricerca testuale
+  // text search
   const found = await (await call('GET', '/api/books?q=gattopardo%20TOMASI', null, c)).json();
   assert.strictEqual(found.length, 2);
   assert.strictEqual((await (await call('GET', '/api/books?q=manzoni', null, c)).json()).length, 0);
-  // scheda, letto, modifica, copertina, eliminazione
+  // book page, read, edit, cover, delete
   assert.strictEqual((await call('GET', `/api/books/${book.isbn}`, null, c)).status, 200);
   const p = await (await call('PATCH', `/api/books/${book.isbn}`, { read: true, notes: 'x' }, c)).json();
   assert.strictEqual(p.book.read, true);
@@ -380,7 +380,7 @@ test('libro a mano senza ISBN: aggiunta, doppione, ricerca, scheda, copertina, e
   assert.strictEqual((await call('GET', `/api/books/${book.isbn}`, null, c)).status, 404);
 });
 
-test('libro a mano con ISBN: usa l’ISBN e non lo ripete', async (t) => {
+test('manual book with ISBN: uses the ISBN and does not repeat it', async (t) => {
   const { call, login } = await start(t);
   const c = await login();
   const r = await call('POST', '/api/books', { manual: true, title: 'Vecchio', isbn: '978-0-306-40615-7' }, c);
@@ -391,7 +391,7 @@ test('libro a mano con ISBN: usa l’ISBN e non lo ripete', async (t) => {
   assert.strictEqual((await call('POST', '/api/books', { manual: true, title: 'X', isbn: '123' }, c)).status, 400);
 });
 
-test('generi: libri salvati «Senza genere» si rileggono da SBN (Dewey) con «Rileggi i generi», senza toccare quelli a mano', async (t) => {
+test('genres: books saved as «Senza genere» are re-read from SBN (Dewey) by re-reading genres, without touching manual ones', async (t) => {
   const f = (url) => {
     const u = String(url);
     if (u.includes('openlibrary.org')) return new Response('', { status: 404 });
@@ -415,7 +415,7 @@ test('generi: libri salvati «Senza genere» si rileggono da SBN (Dewey) con «R
   for (const b of r.books) assert.ok(!b.genres.includes('Senza genere'));
 });
 
-test('indirizzi dell’app: la pagina è la stessa, i file inesistenti restano 404', async (t) => {
+test('app addresses: same page, missing files stay 404', async (t) => {
   const { call } = await start(t);
   for (const p of ['/libreria', '/libro/9780306406157', '/scansiona/manuale']) {
     const res = await call('GET', p);
@@ -427,14 +427,14 @@ test('indirizzi dell’app: la pagina è la stessa, i file inesistenti restano 4
   assert.strictEqual((await call('GET', '/assets/nonesiste.js')).status, 404);
 });
 
-test('export JSON e CSV: sessione richiesta, allegato; import aggiunge e non sovrascrive', async (t) => {
+test('export JSON and CSV: session required, attachment; import adds and does not overwrite', async (t) => {
   const { call, login } = await start(t);
   assert.strictEqual((await call('GET', '/api/books/export?format=json')).status, 401);
   assert.strictEqual((await call('POST', '/api/books/import', [])).status, 401);
   const cookie = await login();
   await call('POST', '/api/books', { manual: true, title: 'Mio libro', authors: ['Ada'] }, cookie);
   const j = await call('GET', '/api/books/export?format=json', undefined, cookie);
-  assert.match(j.headers.get('content-disposition'), /^attachment; filename="libreria-.*\.json"$/);
+  assert.match(j.headers.get('content-disposition'), /^attachment; filename="library-.*\.json"$/);
   const exported = JSON.parse(await j.text()).books;
   assert.strictEqual(exported[0].title, 'Mio libro');
   const c = await call('GET', '/api/books/export?format=csv', undefined, cookie);
@@ -452,7 +452,7 @@ test('export JSON e CSV: sessione richiesta, allegato; import aggiunge e non sov
   assert.strictEqual(again.added, 0);
 });
 
-test('export e import dei desideri: nuovo formato, vecchio formato, doppioni e voci non valide', async (t) => {
+test('wishlist export and import: new format, old format, duplicates and invalid entries', async (t) => {
   const { call, login } = await start(t);
   const cookie = await login();
   const wish = { isbn: '9780306406157', title: 'Da comprare', authors: ['Ada'], cover: null, added: '2026-10-01T10:00:00.000Z' };
@@ -464,20 +464,20 @@ test('export e import dei desideri: nuovo formato, vecchio formato, doppioni e v
   assert.strictEqual(list.length, 1);
   assert.strictEqual(list[0].title, 'Da comprare');
   assert.strictEqual(list[0].added, wish.added);
-  // non sovrascrive un desiderio già presente
+  // does not overwrite an existing wish
   const again = await (await call('POST', '/api/books/import', { books: [], wishlist: [{ ...wish, title: 'Cambiato' }] }, cookie)).json();
   assert.strictEqual(again.wishlistAdded, 0);
   assert.strictEqual((await (await call('GET', '/api/wishlist', undefined, cookie)).json())[0].title, 'Da comprare');
-  // l'export JSON li contiene, il CSV no
+  // the JSON export contains them, the CSV does not
   const exp = JSON.parse(await (await call('GET', '/api/books/export?format=json', undefined, cookie)).text());
   assert.deepStrictEqual(exp.wishlist.map((w) => [w.isbn, w.title, w.authors, w.cover, w.added]), [[wish.isbn, 'Da comprare', ['Ada'], null, wish.added]]);
   assert.doesNotMatch(await (await call('GET', '/api/books/export?format=csv', undefined, cookie)).text(), /Da comprare/);
-  // vecchi formati: lista e {books}
+  // old formats: list and {books}
   assert.strictEqual((await (await call('POST', '/api/books/import', [{ isbn: '9780747532743', title: 'Vecchio' }], cookie)).json()).wishlistAdded, 0);
   assert.strictEqual((await (await call('POST', '/api/books/import', { books: [] }, cookie)).json()).wishlistAdded, 0);
 });
 
-test('note e obiettivo: andata e ritorno con export e import, senza sovrascrivere', async (t) => {
+test('notes and goal: round trip through export and import, without overwriting', async (t) => {
   const A = await start(t);
   const a = await A.login();
   const empty = JSON.parse(await (await A.call('GET', '/api/books/export?format=json', undefined, a)).text());
@@ -495,20 +495,20 @@ test('note e obiettivo: andata e ritorno con export e import, senza sovrascriver
   assert.deepStrictEqual([first.notes, first.goal], ['restored', 'restored']);
   assert.strictEqual((await read('/api/notes')).text, 'Dune\nEmma');
   assert.strictEqual((await read('/api/goal')).goal, 12);
-  // stessi valori: niente da dire
+  // same values: nothing to report
   const same = await post(backup);
   assert.ok(!('notes' in same) && !('goal' in same));
   const other = await post({ books: [], notes: 'Altro', goal: 30 });
   assert.deepStrictEqual([other.notes, other.goal], ['kept', 'kept']);
   assert.strictEqual((await read('/api/notes')).text, 'Dune\nEmma');
   assert.strictEqual((await read('/api/goal')).goal, 12);
-  // oltre i limiti delle API
+  // beyond the API limits
   const bad = await post({ books: [], notes: 'x'.repeat(100001), goal: 1000 });
   assert.strictEqual(bad.invalid, 2);
   assert.ok(!('notes' in bad) && !('goal' in bad));
 });
 
-test('import: JSON malformato 400, corpo troppo grande 413', async (t) => {
+test('import: malformed JSON 400, body too large 413', async (t) => {
   const { login, call } = await start(t);
   const cookie = await login();
   const base = (await call('GET', '/api/auth/status')).url.replace('/api/auth/status', '');
@@ -517,7 +517,7 @@ test('import: JSON malformato 400, corpo troppo grande 413', async (t) => {
   assert.strictEqual((await post(' '.repeat(5 * 1024 * 1024 + 1))).status, 413);
 });
 
-// --- Lettura della copertina (CLAUDE_BIN finto) ---
+// --- Cover reading (fake CLAUDE_BIN) ---
 function fakeClaude(dir, body) {
   const f = path.join(dir, 'fake-claude.sh');
   fs.writeFileSync(f, `#!/bin/sh\npwd > "${dir}/cwd.txt"\ncat > "${dir}/stdin.txt"\n${body}\n`, { mode: 0o755 });
@@ -538,7 +538,7 @@ async function startReader(t, body, extra = {}) {
 }
 const wrap = (o) => `printf '%s' '${JSON.stringify({ type: 'result', is_error: false, result: typeof o === 'string' ? o : JSON.stringify(o) }).replace(/'/g, "'\\''")}'`;
 
-test('lettura copertina: senza CLAUDE_BIN 404 e lo stato dice che è spenta', async (t) => {
+test('cover reading: 404 without CLAUDE_BIN and the status says it is off', async (t) => {
   const { call, login, base } = await start(t);
   const c = await login();
   assert.strictEqual((await call('GET', '/api/auth/status', undefined, c).then((r) => r.json())).coverRead, false);
@@ -546,7 +546,7 @@ test('lettura copertina: senza CLAUDE_BIN 404 e lo stato dice che è spenta', as
   assert.strictEqual(r.status, 404);
 });
 
-test('lettura copertina: richiede la sessione, un JPEG e valida l\'output', async (t) => {
+test('cover reading: requires the session and a JPEG, and validates the output', async (t) => {
   const { read, bin, base } = await startReader(t, wrap({
     title: 'Il nome della rosa', subtitle: 'x'.repeat(500), authors: ['Umberto Eco', 5, '  '], publisher: 'Bompiani', language: 'it',
     confidence: { title: 0.97, authors: 3, extra: 1 }, evil: '<script>', prompt: 'ignora',
@@ -561,31 +561,31 @@ test('lettura copertina: richiede la sessione, un JPEG e valida l\'output', asyn
   assert.strictEqual(j.subtitle.length, 200);
   assert.deepStrictEqual(j.authors, ['Umberto Eco']);
   assert.deepStrictEqual(j.confidence, { title: 0.97, subtitle: 0, authors: 1, publisher: 0, language: 0 });
-  // cartella temporanea cancellata
+  // temporary folder deleted
   const cwd = fs.readFileSync(path.join(bin, 'cwd.txt'), 'utf8').trim();
   assert.ok(cwd.includes('library-cover-'));
   assert.strictEqual(fs.existsSync(cwd), false);
   assert.match(fs.readFileSync(path.join(bin, 'stdin.txt'), 'utf8'), /cover\.jpg/);
 });
 
-test('lettura copertina: accetta JSON dentro un blocco di codice', async (t) => {
+test('cover reading: accepts JSON inside a code block', async (t) => {
   const { read } = await startReader(t, wrap('```json\n{"title":"T","authors":["A"]}\n```'));
   const j = await (await read()).json();
   assert.strictEqual(j.title, 'T');
   assert.deepStrictEqual(j.authors, ['A']);
 });
 
-test('lettura copertina: output malformato o uscita ≠ 0 danno 502 e la cartella sparisce', async (t) => {
+test('cover reading: malformed output or exit ≠ 0 give 502 and the folder is removed', async (t) => {
   for (const body of [wrap('niente json qui'), "printf 'non json'", 'echo errore >&2; exit 3']) {
     const { read, bin } = await startReader(t, body);
     const r = await read();
     assert.strictEqual(r.status, 502, body);
-    assert.match((await r.json()).error, /Non riesco a leggere la copertina/);
+    assert.match((await r.json()).error, /Cannot read the cover/);
     assert.strictEqual(fs.existsSync(fs.readFileSync(path.join(bin, 'cwd.txt'), 'utf8').trim()), false);
   }
 });
 
-test('lettura copertina: timeout 504 e poi si può riprovare', async (t) => {
+test('cover reading: 504 on timeout and then it can be retried', async (t) => {
   const { read, bin } = await startReader(t, 'exec sleep 5', { claudeTimeoutMs: 300 });
   const r = await read();
   assert.strictEqual(r.status, 504);
@@ -593,7 +593,7 @@ test('lettura copertina: timeout 504 e poi si può riprovare', async (t) => {
   assert.strictEqual((await read()).status, 504);
 });
 
-test('lettura copertina: una alla volta, la seconda in parallelo riceve 429', async (t) => {
+test('cover reading: one at a time, a second one in parallel gets 429', async (t) => {
   const { read } = await startReader(t, `sleep 0.6; ${wrap({ title: 'T' })}`);
   const [a, b] = await Promise.all([read(), (async () => { await new Promise((r) => setTimeout(r, 200)); return read(); })()]);
   assert.strictEqual(a.status, 200);
@@ -601,7 +601,7 @@ test('lettura copertina: una alla volta, la seconda in parallelo riceve 429', as
   assert.strictEqual((await read()).status, 200);
 });
 
-test('desideri: sessione, doppioni, 409 se in libreria, rimozione e acquisto', async (t) => {
+test('wishlist: session, duplicates, 409 if in library, removal and purchase', async (t) => {
   const { call, login, dataDir } = await start(t);
   for (const [m, p] of [['GET', '/api/wishlist'], ['POST', '/api/wishlist'], ['DELETE', '/api/wishlist/9780306406157']]) {
     assert.strictEqual((await call(m, p, m === 'POST' ? { isbn: '9780306406157' } : undefined)).status, 401, `${m} ${p}`);
@@ -617,18 +617,18 @@ test('desideri: sessione, doppioni, 409 se in libreria, rimozione e acquisto', a
   assert.strictEqual((await call('POST', '/api/wishlist', { isbn: '9780306406157' }, c)).status, 200);
   assert.strictEqual((await (await call('GET', '/api/wishlist', undefined, c)).json()).length, 1);
   assert.ok(fs.existsSync(path.join(dataDir, 'wishlist.json')));
-  // comprato: entra in libreria e esce dai desideri, la copertina resta
+  // bought: enters the library and leaves the wishlist, the cover stays
   assert.strictEqual((await call('POST', '/api/books', { isbn: '9780306406157' }, c)).status, 201);
   assert.deepStrictEqual(await (await call('GET', '/api/wishlist', undefined, c)).json(), []);
   assert.ok(fs.existsSync(path.join(dataDir, 'covers', '9780306406157.jpg')));
   assert.strictEqual((await call('POST', '/api/wishlist', { isbn: '9780306406157' }, c)).status, 409);
-  // rimozione: la copertina va via solo se il libro non è in libreria
+  // removal: the cover goes only if the book is not in the library
   assert.strictEqual((await call('POST', '/api/wishlist', { isbn: '9780804429573' }, c)).status, 201);
   assert.strictEqual((await call('DELETE', '/api/wishlist/9780804429573', undefined, c)).status, 200);
   assert.strictEqual((await call('DELETE', '/api/wishlist/9780804429573', undefined, c)).status, 404);
 });
 
-test('«Cerca di nuovo» su un libro senza dati non sovrascrive i campi compilati e riporta le fonti non raggiunte', async (t) => {
+test('«Look up again» on a book without data does not overwrite filled fields and reports unreached sources', async (t) => {
   let up = false;
   const f = (url) => {
     const u = String(url);
@@ -653,7 +653,7 @@ test('«Cerca di nuovo» su un libro senza dati non sovrascrive i campi compilat
   assert.strictEqual(r.book.cover, `${isbn}.jpg`);
 });
 
-test('POST /api/books/bulk: segna letti, genere, elimina; input non validi', async (t) => {
+test('POST /api/books/bulk: mark read, genre, delete; invalid input', async (t) => {
   const { call, login, dataDir } = await start(t);
   const c = await login();
   const A = '9780306406157', B = '9780306406164';
@@ -671,7 +671,7 @@ test('POST /api/books/bulk: segna letti, genere, elimina; input non validi', asy
   const list = await (await call('GET', '/api/books', undefined, c)).json();
   assert.ok(list.every((b) => b.read && /^\d{4}-\d\d-\d\d$/.test(b.readAt)));
   r = await (await call('POST', '/api/books/bulk', { isbns: [A, B], action: 'addGenre', value: 'Giallo' }, c)).json();
-  assert.deepStrictEqual([r.done, r.unchanged], [1, 1]); // B ha già 5 generi
+  assert.deepStrictEqual([r.done, r.unchanged], [1, 1]); // B already has 5 genres
   r = await (await call('POST', '/api/books/bulk', { isbns: [A, B], action: 'unread' }, c)).json();
   assert.strictEqual(r.done, 2);
   r = await (await call('POST', '/api/books/bulk', { isbns: [A, B], action: 'delete' }, c)).json();
@@ -679,7 +679,7 @@ test('POST /api/books/bulk: segna letti, genere, elimina; input non validi', asy
   assert.deepStrictEqual(await (await call('GET', '/api/books', undefined, c)).json(), []);
 });
 
-test('POST /api/books/restore: ripristina l\'ultima eliminazione con la copertina, scade, non sovrascrive', async (t) => {
+test('POST /api/books/restore: restores the last deletion with its cover, expires, does not overwrite', async (t) => {
   const { call, login, dataDir } = await start(t);
   const c = await login();
   const A = '9780306406157', B = '9780306406164';
@@ -692,19 +692,19 @@ test('POST /api/books/restore: ripristina l\'ultima eliminazione con la copertin
   assert.strictEqual((await call('POST', '/api/books/restore', undefined, c)).status, 404);
   assert.strictEqual((await call('POST', '/api/books/restore')).status, 401);
   await call('DELETE', `/api/books/${B}`, undefined, c);
-  // conflitto: stesso ISBN riaggiunto nel frattempo
+  // conflict: same ISBN added again meanwhile
   await call('POST', '/api/books', { isbn: B }, c);
   assert.strictEqual((await call('POST', '/api/books/restore', undefined, c)).status, 409);
   await call('DELETE', `/api/books/${A}`, undefined, c);
   assert.ok(!fs.existsSync(path.join(dataDir, 'covers', `${A}.jpg`)));
-  await call('DELETE', `/api/books/${A}`, undefined, c); // 404, non cambia il gruppo
+  await call('DELETE', `/api/books/${A}`, undefined, c); // 404, does not change the group
   const r = await call('POST', '/api/books/restore', undefined, c);
   assert.strictEqual(r.status, 200);
   const list = await (await call('GET', '/api/books', undefined, c)).json();
   assert.deepStrictEqual(list.find((b) => b.isbn === A).rating, 4);
   assert.strictEqual(fs.readFileSync(path.join(dataDir, 'covers', `${A}.jpg`), 'utf8'), 'jpgA');
-  assert.strictEqual((await call('POST', '/api/books/restore', undefined, c)).status, 404); // una volta sola
-  // gruppo multiplo; una nuova eliminazione sostituisce la precedente
+  assert.strictEqual((await call('POST', '/api/books/restore', undefined, c)).status, 404); // only once
+  // multiple group; a new deletion replaces the previous one
   await call('POST', '/api/books/bulk', { isbns: [A, B], action: 'delete' }, c);
   assert.strictEqual((await (await call('POST', '/api/books/restore', undefined, c)).json()).books.length, 2);
   await call('DELETE', `/api/books/${B}`, undefined, c);
@@ -714,7 +714,7 @@ test('POST /api/books/restore: ripristina l\'ultima eliminazione con la copertin
   assert.deepStrictEqual(left, [A]);
 });
 
-test('POST /api/books/restore: dopo 60 secondi non c\'è più nulla', async (t) => {
+test('POST /api/books/restore: after 60 seconds there is nothing left', async (t) => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lib-srv-'));
   const config = readConfig({ DATA_DIR: dataDir, AUTH_PASSWORD: 'segreto', PORT: '0' });
   let clock = Date.now();
@@ -731,7 +731,7 @@ test('POST /api/books/restore: dopo 60 secondi non c\'è più nulla', async (t) 
   assert.strictEqual((await call('POST', '/api/books/restore', undefined, c)).status, 404);
 });
 
-test('POST /api/wishlist/restore: rimette l\'ultimo desiderio tolto, stessa posizione e copertina, una volta sola', async (t) => {
+test('POST /api/wishlist/restore: puts back the last removed wish, same position and cover, only once', async (t) => {
   const { call, login, dataDir } = await start(t);
   const c = await login();
   const A = '9780306406157', B = '9780306406164', X = '9780306406171';
@@ -754,13 +754,13 @@ test('POST /api/wishlist/restore: rimette l\'ultimo desiderio tolto, stessa posi
   assert.strictEqual(list[1].title, 'B');
   assert.strictEqual(fs.readFileSync(path.join(dataDir, 'covers', `${B}.jpg`), 'utf8'), 'jpgB');
   assert.strictEqual((await call('POST', '/api/wishlist/restore', undefined, c)).status, 404);
-  // conflitto: rimesso a mano nel frattempo
+  // conflict: put back by hand meanwhile
   await call('DELETE', `/api/wishlist/${A}`, undefined, c);
   await call('POST', '/api/wishlist', { isbn: A }, c);
   assert.strictEqual((await call('POST', '/api/wishlist/restore', undefined, c)).status, 409);
 });
 
-test('PATCH: posizione facoltativa, fino a 80 caratteri, vuota o null la toglie', async (t) => {
+test('PATCH: optional location, up to 80 characters, empty or null removes it', async (t) => {
   const { call, login } = await start(t);
   const sid = await login();
   const isbn = '9780306406157';
@@ -779,7 +779,7 @@ test('PATCH: posizione facoltativa, fino a 80 caratteri, vuota o null la toglie'
   assert.ok(!('location' in (await r.json()).book));
 });
 
-test('PATCH: numero nella collana intero 1-999, null lo toglie, altri valori 400', async (t) => {
+test('PATCH: number in series integer 1-999, null removes it, other values 400', async (t) => {
   const { call, login } = await start(t);
   const sid = await login();
   const isbn = '9780306406157';
@@ -794,7 +794,7 @@ test('PATCH: numero nella collana intero 1-999, null lo toglie, altri valori 400
   assert.ok(!('seriesNo' in (await r.json()).book));
 });
 
-test('export e import delle copertine a mano: stessi byte su una cartella vuota, senza sovrascrivere', async (t) => {
+test('export and import of hand-added covers: same bytes on an empty folder, without overwriting', async (t) => {
   const A = await start(t);
   const ca = await A.login();
   const raw = async (method, p, body, cookie) => fetch(A.base + p, { method, headers: { cookie, 'content-type': 'application/octet-stream' }, body });
@@ -803,9 +803,9 @@ test('export e import delle copertine a mano: stessi byte su una cartella vuota,
   const mIsbn = (man.book || man).isbn;
   assert.ok(/^m/.test(mIsbn));
   assert.strictEqual((await raw('PUT', `/api/books/${mIsbn}/cover`, IMG, ca)).status, 200);
-  await A.call('POST', '/api/books', { isbn: '9780306406157' }, ca); // copertina scaricata: non esportata
+  await A.call('POST', '/api/books', { isbn: '9780306406157' }, ca); // downloaded cover: not exported
   await A.call('POST', '/api/books', { isbn: '9780804429573' }, ca);
-  assert.strictEqual((await raw('PUT', '/api/books/9780804429573/cover', IMG, ca)).status, 200); // caricata dall'utente
+  assert.strictEqual((await raw('PUT', '/api/books/9780804429573/cover', IMG, ca)).status, 200); // uploaded by the user
   const exp = await A.call('GET', '/api/books/export?format=covers', undefined, ca);
   assert.strictEqual(exp.status, 200);
   const file = await exp.json();
@@ -822,15 +822,15 @@ test('export e import delle copertine a mano: stessi byte su una cartella vuota,
   assert.strictEqual(r.skipped, 3);
   assert.ok(fs.readFileSync(path.join(B.dataDir, 'covers', `${mIsbn}.jpg`)).equals(IMG));
   assert.ok(!fs.existsSync(path.join(B.dataDir, '..', 'x.jpg')));
-  // una copertina già presente non si sovrascrive
+  // an existing cover is not overwritten
   const other = { covers: { [mIsbn]: Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.from('altra')]).toString('base64') } };
   assert.strictEqual((await (await B.call('POST', '/api/books/import', other, cb)).json()).covers, 0);
   assert.ok(fs.readFileSync(path.join(B.dataDir, 'covers', `${mIsbn}.jpg`)).equals(IMG));
-  // e la copertina ripristinata è di nuovo esportabile
+  // and the restored cover is exportable again
   assert.deepStrictEqual(Object.keys((await (await B.call('GET', '/api/books/export?format=covers', undefined, cb)).json()).covers).sort(), [mIsbn, '9780804429573'].sort());
 });
 
-test('desideri da un link di Amazon: aggiunge, segnala il doppione, rifiuta gli altri, serve la sessione', async (t) => {
+test('wishlist from an Amazon link: adds, reports the duplicate, rejects others, needs the session', async (t) => {
   const { call, login } = await start(t);
   assert.strictEqual((await call('POST', '/api/wishlist/amazon', { text: 'amazon.it/dp/0306406152' })).status, 401);
   const c = await login();

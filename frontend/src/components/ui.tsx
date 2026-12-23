@@ -15,7 +15,7 @@ export function Button({ variant = 'primary', className, ...p }: ButtonHTMLAttri
   return <button type="button" className={cn('inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 font-medium disabled:opacity-60', VARIANTS[variant], className)} {...p} />;
 }
 
-// Etichetta sopra il campo, aiuto e errore sotto; l'errore è legato al campo con aria-describedby.
+// Label above the field, help and error below; the error is tied to the field with aria-describedby.
 export function Field({ label, error, children }: { label: string; error?: string; children: ReactElement<{ id?: string; 'aria-describedby'?: string; 'aria-invalid'?: boolean }> }) {
   const id = useId();
   return (
@@ -36,7 +36,7 @@ export function Msg({ text, error }: { text: string; error?: boolean }) {
 }
 
 export function Badge({ read, className }: { read?: boolean; className?: string }) {
-  return <span className={cn('inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold', read ? 'bg-ok text-white' : 'bg-gold text-on-gold', className)}>{read ? 'Letto' : 'Da leggere'}</span>;
+  return <span className={cn('inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold', read ? 'bg-ok text-white' : 'bg-gold text-on-gold', className)}>{read ? 'Read' : 'To read'}</span>;
 }
 
 export function Cover({ book, className, children }: { book: { cover?: string | null; title?: string }; className?: string; children?: ReactNode }) {

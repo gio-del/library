@@ -1,8 +1,8 @@
 #!/bin/sh
-# CI del Project (contratto ./ci [sezione…], nessun argomento = tutto): nessun segreto,
-# esce al primo controllo fallito. Rete solo per le dipendenze del frontend bloccate da lockfile.
-#   frontend   lint, test e build di frontend/ (la build finisce in public/)
-#   backend    sintassi e test del server (serve la build del frontend: ./ci frontend prima)
+# Project CI (contract ./ci [section…], no argument = everything): no secrets,
+# stops at the first failed check. Network only for the frontend dependencies locked by the lockfile.
+#   frontend   lint, test and build of frontend/ (the build goes to public/)
+#   backend    server syntax check and tests (needs the frontend build: ./ci frontend first)
 set -eu
 cd "$(dirname "$0")"
 
@@ -26,6 +26,6 @@ backend() {
 for section in "$@"; do
 	case $section in
 	frontend | backend) echo "== ./ci $section" && "$section" ;;
-	*) echo "./ci: sezione sconosciuta '$section' (frontend, backend)" >&2 && exit 2 ;;
+	*) echo "./ci: unknown section '$section' (frontend, backend)" >&2 && exit 2 ;;
 	esac
 done

@@ -8,7 +8,7 @@ const { createStore } = require('../lib/store');
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'lib-store-'));
 
-test('aggiunta, duplicato, rimozione e persistenza', async () => {
+test('add, duplicate, remove and persistence', async () => {
   const dir = tmp();
   const s = createStore(dir);
   assert.deepStrictEqual(await s.list(), []);
@@ -20,7 +20,7 @@ test('aggiunta, duplicato, rimozione e persistenza', async () => {
   assert.deepStrictEqual(await createStore(dir).list(), []);
 });
 
-test('scrittura atomica: nessun file temporaneo e scritture concorrenti intere', async () => {
+test('atomic write: no temporary file and concurrent writes stay whole', async () => {
   const dir = tmp();
   const s = createStore(dir);
   await Promise.all(Array.from({ length: 20 }, (_, i) => s.add({ isbn: String(i) })));
@@ -28,7 +28,7 @@ test('scrittura atomica: nessun file temporaneo e scritture concorrenti intere',
   assert.strictEqual(JSON.parse(fs.readFileSync(path.join(dir, 'books.json'), 'utf8')).length, 20);
 });
 
-test('migrazione: «Altro» e «Senza genere» spariscono dai generi, il resto resta', async () => {
+test('migration: «Altro» and «Senza genere» disappear from genres, the rest stays', async () => {
   const fs = require('node:fs');
   const os = require('node:os');
   const path = require('node:path');
@@ -46,7 +46,7 @@ test('migrazione: «Altro» e «Senza genere» spariscono dai generi, il resto r
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('books.json.bak: copia a ogni salvataggio, permesso 0600', async () => {
+test('books.json.bak: copy at every save, mode 0600', async () => {
   const dir = tmp();
   const s = createStore(dir);
   await s.add({ isbn: '1' });
@@ -60,7 +60,7 @@ test('books.json.bak: copia a ogni salvataggio, permesso 0600', async () => {
   assert.strictEqual(JSON.parse(fs.readFileSync(bak, 'utf8')).length, 2);
 });
 
-test('books.json rovinato con .bak valido: si riparte dal .bak', async () => {
+test('damaged books.json with a valid .bak: starts from the .bak', async () => {
   for (const bad of ['{"isbn":', '{"a":1}', '']) {
     const dir = tmp();
     await createStore(dir).add({ isbn: '1' });
@@ -70,12 +70,12 @@ test('books.json rovinato con .bak valido: si riparte dal .bak', async () => {
     assert.deepStrictEqual(await s.list(), [{ isbn: '1' }]);
     await s.add({ isbn: '3' });
     assert.strictEqual((await createStore(dir).list()).length, 2);
-    // il .bak buono non è stato sostituito dalla copia rovinata
+    // the good .bak was not replaced by the damaged copy
     assert.doesNotThrow(() => JSON.parse(fs.readFileSync(path.join(dir, 'books.json.bak'), 'utf8')));
   }
 });
 
-test('books.json e .bak rovinati: load() lancia ancora l’errore', async () => {
+test('damaged books.json and .bak: load() still throws', async () => {
   const dir = tmp();
   fs.writeFileSync(path.join(dir, 'books.json'), '{rotto');
   fs.writeFileSync(path.join(dir, 'books.json.bak'), 'nope');
@@ -85,7 +85,7 @@ test('books.json e .bak rovinati: load() lancia ancora l’errore', async () => 
   await assert.rejects(createStore(d2).list(), SyntaxError);
 });
 
-test('primo avvio: lista vuota, nessun errore, nessun .bak', async () => {
+test('first start: empty list, no error, no .bak', async () => {
   const dir = tmp();
   assert.deepStrictEqual(await createStore(dir).list(), []);
   assert.ok(!fs.existsSync(path.join(dir, 'books.json.bak')));
@@ -93,7 +93,7 @@ test('primo avvio: lista vuota, nessun errore, nessun .bak', async () => {
 
 const dayFile = (dir, d) => path.join(dir, 'backups', `books-${d}.json`);
 
-test('copia giornaliera: 0600, una sola al giorno, contiene lo stato di inizio giorno', async () => {
+test('daily copy: 0600, one per day, holds the start-of-day state', async () => {
   const dir = tmp();
   let day = new Date(2026, 0, 5, 10);
   const s = createStore(dir, { now: () => day });
@@ -110,7 +110,7 @@ test('copia giornaliera: 0600, una sola al giorno, contiene lo stato di inizio g
   assert.deepStrictEqual(JSON.parse(fs.readFileSync(dayFile(dir, '2026-01-06'), 'utf8')), [{ isbn: '2' }]);
 });
 
-test('copia giornaliera: restano le ultime 14', async () => {
+test('daily copy: the last 14 are kept', async () => {
   const dir = tmp();
   let day = new Date(2026, 0, 1, 12);
   const s = createStore(dir, { now: () => day });
@@ -124,7 +124,7 @@ test('copia giornaliera: restano le ultime 14', async () => {
   assert.strictEqual(names[13], 'books-2026-01-15.json');
 });
 
-test('copia giornaliera: se la cartella non è scrivibile il salvataggio riesce', async () => {
+test('daily copy: if the folder is not writable the save still succeeds', async () => {
   const dir = tmp();
   fs.writeFileSync(path.join(dir, 'backups'), 'non una cartella');
   const warn = console.warn;
@@ -135,10 +135,10 @@ test('copia giornaliera: se la cartella non è scrivibile il salvataggio riesce'
     assert.strictEqual(await s.add({ isbn: '1' }), true);
     assert.strictEqual(JSON.parse(fs.readFileSync(path.join(dir, 'books.json'), 'utf8')).length, 1);
   } finally { console.warn = warn; }
-  assert.ok(logs.some((m) => /copia giornaliera/.test(m)));
+  assert.ok(logs.some((m) => /daily copy/.test(m)));
 });
 
-test('bulk: una sola scrittura, eliminazione, ripristino se il salvataggio fallisce', async () => {
+test('bulk: a single write, delete, rollback if the save fails', async () => {
   const dir = tmp();
   const s = createStore(dir);
   for (const i of ['1', '2', '3']) await s.add({ isbn: i, n: 0 });

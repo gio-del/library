@@ -6,7 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { createWishlist } = require('../lib/wishlist');
 
-test('desideri: niente doppioni, resta dopo il riavvio, copia .bak e file rovinato', async () => {
+test('wishlist: no duplicates, survives a restart, .bak copy and damaged file', async () => {
   const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lib-wish-')), 'dati');
   const w = createWishlist(dir);
   assert.deepStrictEqual(await w.list(), []);
@@ -21,7 +21,7 @@ test('desideri: niente doppioni, resta dopo il riavvio, copia .bak e file rovina
   assert.deepStrictEqual((await createWishlist(dir).list()).map((x) => x.isbn), ['1', '2']);
 });
 
-test('desideri: restore rimette l\'elemento nella posizione di prima e salva', async () => {
+test('wishlist: restore puts the item back in its previous position and saves', async () => {
   const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lib-wish-')), 'dati');
   const w = createWishlist(dir);
   for (const isbn of ['1', '2', '3']) await w.add({ isbn, title: isbn });
@@ -32,5 +32,5 @@ test('desideri: restore rimette l\'elemento nella posizione di prima e salva', a
   assert.strictEqual(await w.restore(gone, 1), false);
   assert.deepStrictEqual((await createWishlist(dir).list()).map((x) => x.isbn), ['1', '2', '3']);
   await w.remove('3'); await w.remove('2');
-  assert.strictEqual(await w.restore(gone, 9), 1); // indice oltre la fine: in coda
+  assert.strictEqual(await w.restore(gone, 9), 1); // index past the end: appended
 });

@@ -3,7 +3,7 @@ import { cn } from '../lib/cn';
 
 export interface RailGroup { label: string; isbn: string }
 
-/** Striscia sul bordo destro: trascinandola (o toccandola) la lista salta al gruppo e una bolla ne mostra l'etichetta. */
+/** Strip on the right edge: dragging (or tapping) it jumps the list to a group and a bubble shows its label. */
 export function LetterRail({ groups, letters, onJump }: { groups: RailGroup[]; letters: boolean; onJump(g: RailGroup): void }) {
   const [active, setActive] = useState(-1);
   const [bubble, setBubble] = useState(false);
@@ -28,7 +28,7 @@ export function LetterRail({ groups, letters, onJump }: { groups: RailGroup[]; l
   return (
     <>
       <div
-        role="slider" tabIndex={0} aria-orientation="vertical" aria-label="Scorri per lettera"
+        role="slider" tabIndex={0} aria-orientation="vertical" aria-label="Scroll by letter"
         aria-valuemin={0} aria-valuemax={groups.length - 1} aria-valuenow={Math.max(active, 0)} aria-valuetext={current?.label ?? groups[0].label}
         data-testid="letter-rail"
         style={{ touchAction: 'none' }}

@@ -7,7 +7,7 @@ const ISBN = '9780306406157';
 const noFetch = () => assert.fail('nessuna richiesta attesa');
 const redirect = (location, status = 301) => new Response(null, { status, headers: location ? { location } : {} });
 
-test('ISBN-10 dai link di Amazon, anche dentro un testo condiviso, senza contattare nessuno', async () => {
+test('ISBN-10 from Amazon links, also inside a shared text, without contacting anyone', async () => {
   for (const text of [
     'https://www.amazon.it/dp/0306406152',
     'amazon.it/dp/0306406152',
@@ -18,19 +18,19 @@ test('ISBN-10 dai link di Amazon, anche dentro un testo condiviso, senza contatt
   ]) assert.deepStrictEqual(await resolveIsbn(text, noFetch), { isbn: ISBN }, text);
 });
 
-test('senza ISBN o fuori dagli host in lista: errore in italiano e nessuna richiesta', async () => {
+test('no ISBN or host not listed: error message and no request', async () => {
   const cases = [
     ['https://www.amazon.it/dp/B08N5WRWNW', /Kindle/],
     ['https://www.amazon.it/dp/0306406153', /ISBN/],
     ['https://www.amazon.it/s?k=dune', /ISBN/],
-    ['https://evil.example/dp/0306406152', /Non è un link/],
-    ['https://amazon.it.evil.example/dp/0306406152', /Non è un link/],
-    ['https://amzn.eu@evil.example/d/x', /Non è un link/],
-    ['https://amzn.eu:8443/d/x', /Non è un link/],
-    ['http://127.0.0.1/dp/0306406152', /Non è un link/],
-    ['file:///etc/passwd', /Non è un link/],
-    ['solo parole', /Non è un link/],
-    [undefined, /Non è un link/],
+    ['https://evil.example/dp/0306406152', /not an Amazon link/],
+    ['https://amazon.it.evil.example/dp/0306406152', /not an Amazon link/],
+    ['https://amzn.eu@evil.example/d/x', /not an Amazon link/],
+    ['https://amzn.eu:8443/d/x', /not an Amazon link/],
+    ['http://127.0.0.1/dp/0306406152', /not an Amazon link/],
+    ['file:///etc/passwd', /not an Amazon link/],
+    ['solo parole', /not an Amazon link/],
+    [undefined, /not an Amazon link/],
   ];
   for (const [text, msg] of cases) {
     const r = await resolveIsbn(text, noFetch);
@@ -39,7 +39,7 @@ test('senza ISBN o fuori dagli host in lista: errore in italiano e nessuna richi
   }
 });
 
-test('link corto: una richiesta in https, redirect manuale e timeout; la pagina non si scarica', async () => {
+test('short link: one https request, manual redirect and timeout; the page is not downloaded', async () => {
   const calls = [];
   const r = await resolveIsbn('http://amzn.eu/d/abc', async (url, init) => {
     calls.push([url, init.redirect, init.signal instanceof AbortSignal]);
@@ -49,7 +49,7 @@ test('link corto: una richiesta in https, redirect manuale e timeout; la pagina 
   assert.deepStrictEqual(calls, [['https://amzn.eu/d/abc', 'manual', true]]);
 });
 
-test('link corto: reindirizzamento fuori lista, mancante, in errore o in cerchio', async () => {
+test('short link: redirect outside the list, missing, failing or looping', async () => {
   const calls = [];
   const out = await resolveIsbn('https://amzn.to/x', async (url) => { calls.push(url); return redirect('https://evil.example/dp/0306406152'); });
   assert.strictEqual(out.status, 400);

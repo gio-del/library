@@ -14,7 +14,7 @@ interface BooksValue {
 }
 
 export type BulkAction = 'read' | 'unread' | 'addGenre' | 'delete';
-// done: libri cambiati; unchanged: già come richiesto (o senza posto per un altro genere); failed: non più presenti.
+// done: books changed; unchanged: already as requested (or no room for another genre); failed: no longer present.
 export interface BulkResult { done: number; failed: number; unchanged: number }
 
 const Ctx = createContext<BooksValue | null>(null);
@@ -48,6 +48,6 @@ export function BooksProvider({ children }: { children: ReactNode }) {
 
 export function useBooks(): BooksValue {
   const v = useContext(Ctx);
-  if (!v) throw new Error('BooksProvider mancante');
+  if (!v) throw new Error('Missing BooksProvider');
   return v;
 }

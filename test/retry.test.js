@@ -11,7 +11,7 @@ const CATALOG = Buffer.from([0xff, 0xd8, 0xff, 0x01, 0xff, 0xd9]);
 const MINE = Buffer.from([0xff, 0xd8, 0xff, 0x02, 0xff, 0xd9]);
 const json = (o) => new Response(JSON.stringify(o));
 
-// Fonti finte e controllabili: spente finché `online` è falso; `hold()` le ferma a metà ricerca.
+// Fake, controllable sources: off while `online` is false; `hold()` stops them mid-lookup.
 async function start(t) {
   let online = false;
   let gate = null;
@@ -40,7 +40,7 @@ async function start(t) {
   };
   assert.strictEqual((await call('POST', '/api/books', { isbn: ISBN })).book.lookup, 'failed');
   online = true;
-  // Avvia la ricerca e la tiene ferma: torna la risposta in sospeso e la funzione per liberarla.
+  // Starts the lookup and holds it: returns the pending response and the function to release it.
   const hold = async (p) => {
     let release;
     gate = new Promise((r) => { release = r; });
@@ -54,7 +54,7 @@ async function start(t) {
 }
 
 for (const [name, route] of [['ricerca singola', `/api/books/${ISBN}/lookup`], ['ricerca di tutti', '/api/books/lookup-failed']]) {
-  test(`${name}: le modifiche fatte durante la ricerca restano`, async (t) => {
+  test(`${name}: changes made during the lookup are kept`, async (t) => {
     const { call, hold, coverFile } = await start(t);
     const search = await hold(route);
     await call('PATCH', `/api/books/${ISBN}`, { read: true, rating: 4, notes: 'mie note', title: 'Il mio titolo' });
@@ -68,7 +68,7 @@ for (const [name, route] of [['ricerca singola', `/api/books/${ISBN}/lookup`], [
     assert.deepStrictEqual(coverFile(), MINE);
   });
 
-  test(`${name}: un libro eliminato durante la ricerca non ricompare`, async (t) => {
+  test(`${name}: a book deleted during the lookup does not reappear`, async (t) => {
     const { call, hold, dataDir } = await start(t);
     const search = await hold(route);
     await call('DELETE', `/api/books/${ISBN}`);
@@ -79,7 +79,7 @@ for (const [name, route] of [['ricerca singola', `/api/books/${ISBN}/lookup`], [
   });
 }
 
-test('titolo e autori scritti a mano restano, i campi vuoti si compilano', async (t) => {
+test('hand-written title and authors are kept, empty fields are filled', async (t) => {
   const { call, coverFile } = await start(t);
   await call('PATCH', `/api/books/${ISBN}`, { title: 'Il mio titolo', authors: ['Io'] });
   const { book } = await call('POST', `/api/books/${ISBN}/lookup`);
@@ -87,7 +87,7 @@ test('titolo e autori scritti a mano restano, i campi vuoti si compilano', async
   assert.deepStrictEqual(coverFile(), CATALOG);
 });
 
-test('una copertina caricata a mano non viene sostituita, anche con i dati già trovati', async (t) => {
+test('a hand-uploaded cover is not replaced, even with data already found', async (t) => {
   const { call, coverFile } = await start(t);
   await call('PUT', `/api/books/${ISBN}/cover`, MINE);
   for (let i = 0; i < 2; i++) await call('POST', `/api/books/${ISBN}/lookup`);

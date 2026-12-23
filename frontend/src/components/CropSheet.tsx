@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { Sheet } from './Sheet';
 import { Button } from './ui';
 
-// Riquadro in frazioni (0..1) della foto mostrata.
+// Box in fractions (0..1) of the shown photo.
 type Rect = { x: number; y: number; w: number; h: number };
 type Corner = 'nw' | 'ne' | 'sw' | 'se';
 type Loaded = { blob: Blob; bmp: ImageBitmap; url: string };
@@ -11,10 +11,10 @@ type Loaded = { blob: Blob; bmp: ImageBitmap; url: string };
 const FULL: Rect = { x: 0, y: 0, w: 1, h: 1 };
 const MIN = 0.1;
 const CORNERS: { id: Corner; label: string; cls: string }[] = [
-  { id: 'nw', label: 'angolo in alto a sinistra', cls: 'left-0 top-0 -translate-x-1/2 -translate-y-1/2' },
-  { id: 'ne', label: 'angolo in alto a destra', cls: 'left-full top-0 -translate-x-1/2 -translate-y-1/2' },
-  { id: 'sw', label: 'angolo in basso a sinistra', cls: 'left-0 top-full -translate-x-1/2 -translate-y-1/2' },
-  { id: 'se', label: 'angolo in basso a destra', cls: 'left-full top-full -translate-x-1/2 -translate-y-1/2' },
+  { id: 'nw', label: 'top left corner', cls: 'left-0 top-0 -translate-x-1/2 -translate-y-1/2' },
+  { id: 'ne', label: 'top right corner', cls: 'left-full top-0 -translate-x-1/2 -translate-y-1/2' },
+  { id: 'sw', label: 'bottom left corner', cls: 'left-0 top-full -translate-x-1/2 -translate-y-1/2' },
+  { id: 'se', label: 'bottom right corner', cls: 'left-full top-full -translate-x-1/2 -translate-y-1/2' },
 ];
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -33,7 +33,7 @@ export function resizeRect(r: Rect, corner: Corner, dx: number, dy: number): Rec
 }
 
 function toBlob(c: HTMLCanvasElement): Promise<Blob> {
-  return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('Immagine non leggibile'))), 'image/jpeg', 0.92));
+  return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('Unreadable image'))), 'image/jpeg', 0.92));
 }
 
 async function load(blob: Blob): Promise<Loaded> {
@@ -60,7 +60,7 @@ function Body({ photo, onUse, onCancel }: { photo: Blob; onUse(b: Blob): void; o
 
   useEffect(() => {
     let dead = false;
-    load(photo).then((l) => { if (dead) URL.revokeObjectURL(l.url); else show(l); }, () => { if (!dead) setError('Immagine non leggibile: scegline un\'altra.'); });
+    load(photo).then((l) => { if (dead) URL.revokeObjectURL(l.url); else show(l); }, () => { if (!dead) setError('Unreadable image: choose another one.'); });
     return () => { dead = true; if (current.current) URL.revokeObjectURL(current.current.url); current.current = null; };
   }, [photo]);
 
@@ -89,7 +89,7 @@ function Body({ photo, onUse, onCancel }: { photo: Blob; onUse(b: Blob): void; o
       const ctx = c.getContext('2d')!;
       ctx.translate(c.width, 0); ctx.rotate(Math.PI / 2); ctx.drawImage(bmp, 0, 0);
       show(await load(await toBlob(c)));
-    } catch { setError('Non riesco a ruotare la foto.'); } finally { busyRef.current = false; setBusy(false); }
+    } catch { setError('Cannot rotate the photo.'); } finally { busyRef.current = false; setBusy(false); }
   }
 
   async function use() {
@@ -104,7 +104,7 @@ function Body({ photo, onUse, onCancel }: { photo: Blob; onUse(b: Blob): void; o
       c.height = Math.max(1, Math.min(bmp.height - sy, Math.round(rect.h * bmp.height)));
       c.getContext('2d')!.drawImage(bmp, sx, sy, c.width, c.height, 0, 0, c.width, c.height);
       onUse(await toBlob(c));
-    } catch { setError('Non riesco a ritagliare la foto.'); busyRef.current = false; setBusy(false); }
+    } catch { setError('Cannot crop the photo.'); busyRef.current = false; setBusy(false); }
   }
 
   const r = rect;
@@ -112,21 +112,21 @@ function Body({ photo, onUse, onCancel }: { photo: Blob; onUse(b: Blob): void; o
   return (
     <div className="flex flex-col gap-3 py-3">
       {error && <p role="alert" className="m-0 text-danger">{error}</p>}
-      {!img && !error && <p className="m-0 text-muted">Carico la foto…</p>}
+      {!img && !error && <p className="m-0 text-muted">Loading the photo…</p>}
       {img && (
         <div className="flex justify-center px-[22px]">
           <div ref={stage} data-testid="crop-stage" className="relative inline-block max-w-full touch-none select-none">
-            <img src={img.url} alt="Foto da ritagliare" draggable={false} onError={() => { setImg(null); setError('Immagine non leggibile: scegline un\'altra.'); }} className="block max-h-[45dvh] max-w-full" />
+            <img src={img.url} alt="Photo to crop" draggable={false} onError={() => { setImg(null); setError('Unreadable image: choose another one.'); }} className="block max-h-[45dvh] max-w-full" />
             <div aria-hidden className="pointer-events-none absolute inset-0 bg-scrim/50" style={{ clipPath: clip }} />
             <div
-              role="group" aria-label="Riquadro di ritaglio" data-testid="crop-box"
+              role="group" aria-label="Crop box" data-testid="crop-box"
               className="absolute cursor-move touch-none border-2 border-gold"
               style={{ left: `${r.x * 100}%`, top: `${r.y * 100}%`, width: `${r.w * 100}%`, height: `${r.h * 100}%` }}
               onPointerDown={(e) => down(e, null)} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
             >
               {CORNERS.map((c) => (
                 <div
-                  key={c.id} role="button" aria-label={`Ridimensiona: ${c.label}`} data-testid={`crop-${c.id}`}
+                  key={c.id} role="button" aria-label={`Resize: ${c.label}`} data-testid={`crop-${c.id}`}
                   className={`absolute flex size-11 touch-none items-center justify-center ${c.cls}`}
                   onPointerDown={(e) => down(e, c.id)} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
                 >
@@ -138,18 +138,18 @@ function Body({ photo, onUse, onCancel }: { photo: Blob; onUse(b: Blob): void; o
         </div>
       )}
       <div className="flex gap-2">
-        <Button variant="ghost" className="flex-1" onClick={onCancel}>Annulla</Button>
-        <Button variant="ghost" className="flex-1" disabled={!img || busy} onClick={() => void rotate()}><RotateCw aria-hidden className="size-5" />Ruota</Button>
-        <Button className="flex-1" disabled={!img || busy} onClick={() => void use()}>Usa la foto</Button>
+        <Button variant="ghost" className="flex-1" onClick={onCancel}>Cancel</Button>
+        <Button variant="ghost" className="flex-1" disabled={!img || busy} onClick={() => void rotate()}><RotateCw aria-hidden className="size-5" />Rotate</Button>
+        <Button className="flex-1" disabled={!img || busy} onClick={() => void use()}>Use the photo</Button>
       </div>
     </div>
   );
 }
 
-// Foglio «Ritaglia la copertina»: `photo` = foto scelta (null = chiuso). `onUse` riceve solo il ritaglio.
+// «Crop the cover» sheet: `photo` = chosen photo (null = closed). `onUse` receives only the crop.
 export function CropSheet({ photo, onUse, onCancel }: { photo: Blob | null; onUse(b: Blob): void; onCancel(): void }) {
   return (
-    <Sheet open={!!photo} onOpenChange={(o) => { if (!o) onCancel(); }} title="Ritaglia la copertina">
+    <Sheet open={!!photo} onOpenChange={(o) => { if (!o) onCancel(); }} title="Crop the cover">
       {photo && <Body photo={photo} onUse={onUse} onCancel={onCancel} />}
     </Sheet>
   );

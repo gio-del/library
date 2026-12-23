@@ -8,7 +8,7 @@ const ISBN = '9780306406157';
 const detect = vi.fn(async () => [{ rawValue: ISBN }]);
 vi.mock('../lib/zxing', () => ({ createDetector: () => ({ detect }) }));
 
-// EAN-13 disegnato a mano (codici L/G/R e parità della prima cifra), per provare zxing vero.
+// Hand-drawn EAN-13 (L/G/R codes and first digit parity), to exercise the real zxing.
 const L = ['0001101', '0011001', '0010011', '0111101', '0100011', '0110001', '0101111', '0111011', '0110111', '0001011'];
 const R = L.map((c) => [...c].map((b) => (b === '0' ? '1' : '0')).join(''));
 const G = R.map((c) => [...c].reverse().join(''));
@@ -31,7 +31,7 @@ function server() {
     if (key === 'GET /api/auth/status') return new Response(JSON.stringify({ authenticated: true }));
     if (key === 'GET /api/books') return new Response('[]');
     if (key === `GET /api/books/${ISBN}`) return new Response(JSON.stringify({ isbn: ISBN, title: 'Mansfield Park', authors: ['Jane Austen'] }));
-    return new Response(JSON.stringify({ error: 'Non trovato' }), { status: 404 });
+    return new Response(JSON.stringify({ error: 'Not found' }), { status: 404 });
   }));
   return calls;
 }
@@ -52,58 +52,58 @@ afterEach(() => {
 
 const open = () => render(<MemoryRouter initialEntries={['/scansiona']}><AuthProvider><App /></AuthProvider></MemoryRouter>);
 
-describe('lettore zxing', () => {
-  it('legge un EAN-13 vero dall’immagine in scala di grigi', async () => {
+describe('zxing reader', () => {
+  it('reads a real EAN-13 from the grayscale image', async () => {
     const z = await vi.importActual<typeof import('../lib/zxing')>('../lib/zxing');
     const { lum, width, height } = ean13(ISBN);
     expect(z.decodeLuminance(lum, width, height)).toBe(ISBN);
     expect(z.decodeLuminance(new Uint8ClampedArray(width * height).fill(255), width, height)).toBeNull();
   });
 
-  it('converte RGBA in luminanza', async () => {
+  it('converts RGBA to luminance', async () => {
     const z = await vi.importActual<typeof import('../lib/zxing')>('../lib/zxing');
     expect([...z.luminance(new Uint8ClampedArray([255, 255, 255, 255, 0, 0, 0, 255]), 2, 1)]).toEqual([255, 0]);
   });
 });
 
-describe('Scansiona senza BarcodeDetector (Safari iOS)', () => {
-  it('la fotocamera parte e il codice letto si controlla una volta sola, anche con doppio tocco', async () => {
+describe('Scan without BarcodeDetector (Safari iOS)', () => {
+  it('the camera starts and the read code is checked only once, even with a double tap', async () => {
     const calls = server();
     const t = camera();
     open();
-    await userEvent.dblClick(await screen.findByRole('button', { name: 'Apri la fotocamera' }));
-    expect(await screen.findByRole('button', { name: 'Chiudi la fotocamera' })).toBeInTheDocument();
+    await userEvent.dblClick(await screen.findByRole('button', { name: 'Open the camera' }));
+    expect(await screen.findByRole('button', { name: 'Close the camera' })).toBeInTheDocument();
     await screen.findByText('Mansfield Park');
     await waitFor(() => expect(detect.mock.calls.length).toBeGreaterThan(2), { timeout: 2000 });
     expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledTimes(1);
     expect(calls.filter((c) => c === `GET /api/books/${ISBN}`)).toHaveLength(1);
-    expect(screen.queryByText(/non legge i codici/)).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Chiudi la fotocamera' }));
+    expect(screen.queryByText(/cannot read barcodes/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Close the camera' }));
     expect(t.stop).toHaveBeenCalled();
   });
 
-  it('con BarcodeDetector usa quello del browser', async () => {
+  it('with BarcodeDetector it uses the browser’s', async () => {
     server();
     camera();
     const native = vi.fn(async () => [{ rawValue: ISBN }]);
     (window as { BarcodeDetector?: unknown }).BarcodeDetector = class { detect = native; };
     open();
-    await userEvent.click(await screen.findByRole('button', { name: 'Apri la fotocamera' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Open the camera' }));
     await screen.findByText('Mansfield Park');
     expect(native).toHaveBeenCalled();
     expect(detect).not.toHaveBeenCalled();
   });
 
-  it('senza fotocamera: messaggio chiaro', async () => {
+  it('without a camera: clear message', async () => {
     server();
     open();
-    await userEvent.click(await screen.findByRole('button', { name: 'Apri la fotocamera' }));
-    expect(await screen.findByText(/non usa la fotocamera: scrivi l’ISBN a mano/)).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Open the camera' }));
+    expect(await screen.findByText(/cannot use the camera: type the ISBN by hand/)).toBeInTheDocument();
   });
 });
 
-describe('Scansione continua', () => {
-  it('aggiunge senza interazione, una volta sola, e Annulla toglie il libro', async () => {
+describe('Continuous scan', () => {
+  it('adds without interaction, only once, and Undo removes the book', async () => {
     const calls: string[] = [];
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
       const key = `${init?.method || 'GET'} ${url}`;
@@ -113,24 +113,24 @@ describe('Scansione continua', () => {
       if (key === 'GET /api/wishlist') return new Response('[]');
       if (key === 'POST /api/books') return new Response(JSON.stringify({ status: 'saved', book: { isbn: ISBN, title: 'Mansfield Park', authors: [] } }));
       if (key === `DELETE /api/books/${ISBN}`) return new Response('{}');
-      return new Response(JSON.stringify({ error: 'Non trovato' }), { status: 404 });
+      return new Response(JSON.stringify({ error: 'Not found' }), { status: 404 });
     }));
     camera();
     open();
-    await userEvent.click(await screen.findByRole('switch', { name: 'Scansione continua' }));
-    await userEvent.dblClick(screen.getByRole('button', { name: 'Apri la fotocamera' }));
-    expect(await screen.findByText('1 aggiunti')).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('switch', { name: 'Continuous scan' }));
+    await userEvent.dblClick(screen.getByRole('button', { name: 'Open the camera' }));
+    expect(await screen.findByText('1 added')).toBeInTheDocument();
     await waitFor(() => expect(detect.mock.calls.length).toBeGreaterThan(2), { timeout: 2000 });
     expect(calls.filter((c) => c === 'POST /api/books')).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Chiudi la fotocamera' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Annulla Mansfield Park' }));
+    expect(screen.getByRole('button', { name: 'Close the camera' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Undo Mansfield Park' }));
     await waitFor(() => expect(calls).toContain(`DELETE /api/books/${ISBN}`));
-    expect(screen.queryByText('1 aggiunti')).not.toBeInTheDocument();
+    expect(screen.queryByText('1 added')).not.toBeInTheDocument();
   });
 });
 
-describe('Inventario', () => {
-  it('segna i visti una volta sola, segnala l’ISBN sconosciuto e scrive solo con «Aggiungi»', async () => {
+describe('Inventory', () => {
+  it('marks seen ones only once, reports the unknown ISBN and writes only with «Add»', async () => {
     const calls: string[] = [];
     const OTHER = '9780141439518';
     let books: unknown[] = [
@@ -143,28 +143,28 @@ describe('Inventario', () => {
       if (key === 'GET /api/auth/status') return new Response(JSON.stringify({ authenticated: true }));
       if (key === 'GET /api/books') return new Response(JSON.stringify(books));
       if (key === 'POST /api/books') { const b = { isbn: '9781234567897', title: 'Nuovo', authors: [] }; books = [...books, b]; return new Response(JSON.stringify({ status: 'saved', book: b })); }
-      return new Response(JSON.stringify({ error: 'Non trovato' }), { status: 404 });
+      return new Response(JSON.stringify({ error: 'Not found' }), { status: 404 });
     }));
     camera();
     open();
-    const sw = await screen.findByRole('switch', { name: 'Inventario' });
+    const sw = await screen.findByRole('switch', { name: 'Inventory' });
     expect(sw.closest('label')!.className).toContain('min-h-11');
     await userEvent.click(sw);
-    await userEvent.dblClick(screen.getByRole('button', { name: 'Apri la fotocamera' }));
-    expect(await screen.findByText('Visti 1 di 2')).toBeInTheDocument();
+    await userEvent.dblClick(screen.getByRole('button', { name: 'Open the camera' }));
+    expect(await screen.findByText('Seen 1 of 2')).toBeInTheDocument();
     await waitFor(() => expect(detect.mock.calls.length).toBeGreaterThan(2), { timeout: 2000 });
     expect(screen.getAllByText('Mansfield Park — Jane Austen')).toHaveLength(1);
-    expect(screen.getByRole('region', { name: 'Non visti' })).toHaveTextContent('Orgoglio e pregiudizio');
+    expect(screen.getByRole('region', { name: 'Not seen' })).toHaveTextContent('Orgoglio e pregiudizio');
     expect(calls.some((c) => c.startsWith('POST') || c.startsWith('DELETE'))).toBe(false);
     expect(calls.filter((c) => c.startsWith(`GET /api/books/`))).toHaveLength(0);
 
     detect.mockImplementation(async () => [{ rawValue: '9781234567897' }]);
-    await screen.findByRole('button', { name: 'Aggiungi 9781234567897' });
-    expect(screen.getByText('Non in libreria')).toBeInTheDocument();
+    await screen.findByRole('button', { name: 'Add 9781234567897' });
+    expect(screen.getByText('Not in library')).toBeInTheDocument();
     expect(calls.filter((c) => c === 'POST /api/books')).toHaveLength(0);
-    await userEvent.dblClick(screen.getByRole('button', { name: 'Aggiungi 9781234567897' }));
+    await userEvent.dblClick(screen.getByRole('button', { name: 'Add 9781234567897' }));
     await waitFor(() => expect(calls.filter((c) => c === 'POST /api/books')).toHaveLength(1));
-    expect(await screen.findByText('Visti 2 di 3')).toBeInTheDocument();
+    expect(await screen.findByText('Seen 2 of 3')).toBeInTheDocument();
     detect.mockImplementation(async () => [{ rawValue: ISBN }]);
   });
 });

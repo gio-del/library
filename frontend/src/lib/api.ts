@@ -14,7 +14,7 @@ export function setUnauthorizedHandler(fn: () => void) { onUnauthorized = fn; }
 async function parse(res: Response, url: string) {
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && url !== '/api/login') onUnauthorized();
-  if (!res.ok) throw new ApiError((data as { error?: string }).error || 'Errore', res.status);
+  if (!res.ok) throw new ApiError((data as { error?: string }).error || 'Error', res.status);
   return data;
 }
 
@@ -35,7 +35,7 @@ export async function readCover(blob: Blob): Promise<CoverRead> {
   return (await parse(res, url)) as CoverRead;
 }
 
-// Scala e ricodifica in JPEG: il server accetta solo JPEG.
+// Scales and re-encodes to JPEG: the server accepts only JPEG.
 export async function toJpeg(file: Blob): Promise<Blob> {
   const bmp = await createImageBitmap(file);
   const k = Math.min(1, 1000 / Math.max(bmp.width, bmp.height));
@@ -43,5 +43,5 @@ export async function toJpeg(file: Blob): Promise<Blob> {
   canvas.width = Math.round(bmp.width * k);
   canvas.height = Math.round(bmp.height * k);
   canvas.getContext('2d')!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
-  return new Promise((resolve, reject) => canvas.toBlob((bl) => (bl ? resolve(bl) : reject(new Error('Immagine non leggibile'))), 'image/jpeg', 0.85));
+  return new Promise((resolve, reject) => canvas.toBlob((bl) => (bl ? resolve(bl) : reject(new Error('Unreadable image'))), 'image/jpeg', 0.85));
 }

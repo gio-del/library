@@ -1,11 +1,11 @@
-/** Condivide un testo: foglio di sistema se c'è, altrimenti lo copia negli appunti e avvisa. */
+/** Shares a text: system share sheet if available, otherwise copies it to the clipboard and says so. */
 export async function shareText(title: string, text: string, toast: (t: string, error?: boolean) => void, failed: string): Promise<void> {
   if (typeof navigator.share === 'function') {
-    try { await navigator.share({ title, text }); } catch { /* annullata */ }
+    try { await navigator.share({ title, text }); } catch { /* cancelled */ }
     return;
   }
   try {
     await navigator.clipboard.writeText(text);
-    toast('Copiato');
+    toast('Copied');
   } catch { toast(failed, true); }
 }

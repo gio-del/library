@@ -1,8 +1,8 @@
 import { useId } from 'react';
 import { cn } from '../lib/cn';
 
-// Fregio di stelle e lune (il vecchio «✦ ☾ ✦»), decorativo e alto 20px; i colori vengono dai token del tema:
-// oro su prugna ('dark') o prugna tenue su crema ('light').
+// Frieze of stars and moons (the old «✦ ☾ ✦»), decorative and 20px tall; colors come from the theme tokens:
+// gold on plum ('dark') or faint plum on cream ('light').
 export function Ornament({ variant = 'dark', className }: { variant?: 'dark' | 'light'; className?: string }) {
   const id = useId();
   return (

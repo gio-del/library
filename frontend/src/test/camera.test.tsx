@@ -14,65 +14,65 @@ function mockCamera(gum: () => Promise<unknown>) {
 
 afterEach(() => { Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: undefined }); });
 
-describe('Scatta ora', () => {
-  it('offre galleria e fotocamera', () => {
+describe('Take a photo', () => {
+  it('offers gallery and camera', () => {
     render(<CoverPicker onPick={() => {}} />);
-    expect(screen.getByText('Scegli dalla galleria')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Scatta ora/ })).toBeInTheDocument();
+    expect(screen.getByText('Choose from gallery')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Take a photo/ })).toBeInTheDocument();
   });
 
-  it('doppio tocco su Scatta = una foto; Usa questa foto consegna e spegne la fotocamera', async () => {
+  it('double tap on Take = one photo; Use this photo delivers it and turns the camera off', async () => {
     const t = track();
     mockCamera(async () => ({ getTracks: () => [t], getVideoTracks: () => [t] }));
     const onPick = vi.fn();
     render(<CoverPicker onPick={onPick} />);
-    await userEvent.click(screen.getByRole('button', { name: /Scatta ora/ }));
-    const shoot = await screen.findByRole('button', { name: 'Scatta' });
+    await userEvent.click(screen.getByRole('button', { name: /Take a photo/ }));
+    const shoot = await screen.findByRole('button', { name: 'Take' });
     await userEvent.dblClick(shoot);
-    expect(await screen.findByRole('button', { name: 'Usa questa foto' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Use this photo' })).toBeInTheDocument();
     expect(HTMLCanvasElement.prototype.getContext).toHaveBeenCalledTimes(1);
     expect(t.stop).toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: 'Usa questa foto' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Usa la foto' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Use this photo' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Use the photo' }));
     await waitFor(() => expect(onPick).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
-  it('Rifai riaccende la fotocamera', async () => {
+  it('Retake turns the camera on again', async () => {
     const t = track();
     mockCamera(async () => ({ getTracks: () => [t], getVideoTracks: () => [t] }));
     render(<CoverPicker onPick={() => {}} />);
-    await userEvent.click(screen.getByRole('button', { name: /Scatta ora/ }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Scatta' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Rifai' }));
-    expect(await screen.findByRole('button', { name: 'Scatta' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Take a photo/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Take' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Retake' }));
+    expect(await screen.findByRole('button', { name: 'Take' })).toBeInTheDocument();
     expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledTimes(2);
   });
 
-  it('chiudere il foglio spegne il flusso', async () => {
+  it('closing the sheet stops the stream', async () => {
     const t = track();
     mockCamera(async () => ({ getTracks: () => [t], getVideoTracks: () => [t] }));
     const onPick = vi.fn();
     render(<CoverPicker onPick={onPick} />);
-    await userEvent.click(screen.getByRole('button', { name: /Scatta ora/ }));
-    await screen.findByRole('button', { name: 'Scatta' });
-    await userEvent.click(screen.getByRole('button', { name: 'Chiudi' }));
+    await userEvent.click(screen.getByRole('button', { name: /Take a photo/ }));
+    await screen.findByRole('button', { name: 'Take' });
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(t.stop).toHaveBeenCalled());
     expect(onPick).not.toHaveBeenCalled();
   });
 
-  it('permesso negato: messaggio chiaro e galleria ancora disponibile', async () => {
+  it('permission denied: clear message and gallery still available', async () => {
     mockCamera(async () => { throw new DOMException('no', 'NotAllowedError'); });
     render(<CoverPicker onPick={() => {}} />);
-    await userEvent.click(screen.getByRole('button', { name: /Scatta ora/ }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(/Permesso alla fotocamera negato/);
-    await userEvent.click(screen.getAllByRole('button', { name: 'Chiudi' })[0]);
-    expect(screen.getByText('Scegli dalla galleria')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Take a photo/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Camera permission denied/);
+    await userEvent.click(screen.getAllByRole('button', { name: 'Close' })[0]);
+    expect(screen.getByText('Choose from gallery')).toBeInTheDocument();
   });
 
-  it('senza fotocamera: messaggio chiaro', async () => {
+  it('without a camera: clear message', async () => {
     render(<CoverPicker onPick={() => {}} />);
-    await userEvent.click(screen.getByRole('button', { name: /Scatta ora/ }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(/galleria/);
+    await userEvent.click(screen.getByRole('button', { name: /Take a photo/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/gallery/);
   });
 });

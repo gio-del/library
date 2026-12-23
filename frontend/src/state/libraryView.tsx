@@ -1,8 +1,8 @@
 import { createContext, useContext, useRef, type ReactNode } from 'react';
 import type { ReadFilter, SortOrder } from '../lib/books';
 
-// Filtri, ricerca, ordine e posizione della Libreria: vivono sopra le rotte, solo in memoria
-// (si perdono chiudendo o ricaricando l'app) e valgono per la voce di cronologia `key` in cui sono stati salvati.
+// Library filters, search, order and position: they live above the routes, in memory only
+// (lost on closing or reloading the app) and apply to the history entry `key` they were saved in.
 export type LibraryView = {
   key: string;
   state: ReadFilter; genre: string; series: string; location: string; language: string; publisher: string; author: string;

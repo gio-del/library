@@ -9,7 +9,7 @@ const { createAuth } = require('../lib/auth');
 const mk = (dir, now) => createAuth({ user: 'u', password: 'p', now, dataDir: dir });
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'auth-'));
 
-test('la sessione sopravvive al riavvio, il logout vale anche dopo', () => {
+test('the session survives a restart, logout still applies afterwards', () => {
   const dir = tmp();
   const { token } = mk(dir).login('u', 'p');
   const b = mk(dir);
@@ -19,7 +19,7 @@ test('la sessione sopravvive al riavvio, il logout vale anche dopo', () => {
   assert.ok(!mk(dir).valid(token));
 });
 
-test('sessions.json non contiene il token in chiaro, ha permessi 0600', () => {
+test('sessions.json does not contain the plain token, has mode 0600', () => {
   const dir = tmp();
   const { token } = mk(dir).login('u', 'p');
   const f = path.join(dir, 'sessions.json');
@@ -27,7 +27,7 @@ test('sessions.json non contiene il token in chiaro, ha permessi 0600', () => {
   assert.strictEqual(fs.statSync(f).mode & 0o777, 0o600);
 });
 
-test('scadenza e pulizia del file', () => {
+test('expiry and file cleanup', () => {
   const dir = tmp();
   let t = 1000;
   const now = () => t;
@@ -41,7 +41,7 @@ test('scadenza e pulizia del file', () => {
   assert.ok(mk(dir, now).valid(t2));
 });
 
-test('file rovinato o assente: si riparte senza sessioni', () => {
+test('damaged or missing file: starts with no sessions', () => {
   const dir = tmp();
   assert.ok(!mk(dir).valid('x'));
   fs.writeFileSync(path.join(dir, 'sessions.json'), '{rotto');
@@ -51,7 +51,7 @@ test('file rovinato o assente: si riparte senza sessioni', () => {
   assert.match(msg, /sessions\.json/);
 });
 
-test('5 tentativi falliti danno «troppi» e non sono persistiti', () => {
+test('5 failed attempts give «troppi» and are not persisted', () => {
   const dir = tmp();
   const a = mk(dir);
   for (let i = 0; i < 5; i++) assert.strictEqual(a.login('u', 'x').error, 'credenziali');
