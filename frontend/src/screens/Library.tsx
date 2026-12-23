@@ -201,7 +201,7 @@ export function Library() {
       {selecting && (
         <div role="toolbar" aria-label="Actions on the selected books" className="fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-2xl rounded-t-2xl border-t border-lilac/60 bg-paper p-3 shadow-xl">
           <div className="mb-2 flex items-center justify-between gap-2">
-            <p aria-live="polite" className="min-w-0 font-semibold text-title">{selected.length} {selected.length === 1 ? 'selected' : 'selected'}</p>
+            <p aria-live="polite" className="min-w-0 font-semibold text-title">{selected.length} selected</p>
             <div className="flex gap-2">
               <button type="button" onClick={() => setPicked(new Set(shown.map((b) => b.isbn)))} className="min-h-11 rounded-xl bg-lilac-soft px-3 text-sm font-medium text-title">Select all shown</button>
               <button type="button" aria-label="End selection" onClick={stopSelecting} className="flex size-11 items-center justify-center rounded-xl bg-lilac-soft text-title"><X aria-hidden /></button>
@@ -209,7 +209,7 @@ export function Library() {
           </div>
           <div className="grid grid-cols-2 gap-2">
             <Button disabled={!selected.length || busy} onClick={() => void run('read')}>Mark as read</Button>
-            <Button disabled={!selected.length || busy} onClick={() => void run('unread')}>Mark as to read</Button>
+            <Button disabled={!selected.length || busy} onClick={() => void run('unread')}>Mark as unread</Button>
             <Button variant="ghost" disabled={!selected.length || busy} onClick={() => setGenreOpen(true)}>Add genre</Button>
             <Button variant="danger" disabled={!selected.length || busy} onClick={() => setConfirmDelete(true)}>Delete</Button>
           </div>

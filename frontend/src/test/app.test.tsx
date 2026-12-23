@@ -558,7 +558,7 @@ describe('app', () => {
     open('/libro/9780306406157');
     const btn = await screen.findByRole('button', { name: 'Mark as read' });
     await userEvent.dblClick(btn);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Mark as to read' })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Mark as unread' })).toBeInTheDocument());
     expect(calls.filter((c) => c.startsWith('PATCH')).length).toBe(1);
   });
 

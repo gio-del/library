@@ -50,7 +50,7 @@ describe('multiple selection', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Select' }));
     await userEvent.click(screen.getByRole('button', { name: 'Select all shown' }));
     expect(screen.getByText('2 selected')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Mark as to read' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Mark as unread' }));
     await waitFor(() => expect(bodies).toHaveLength(1));
     expect(bodies[0]).toEqual({ isbns: expect.arrayContaining(['9780306406171', '9780306406157']), action: 'unread' });
     expect((bodies[0] as { isbns: string[] }).isbns).toHaveLength(2);

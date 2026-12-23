@@ -224,7 +224,7 @@ export function BookDetail() {
         {book.cover && <CoverViewer src={`/covers/${book.cover}${coverV ? `?v=${coverV}` : ''}`} title={bookTitle(book)} className="mx-auto max-h-96 max-w-full rounded-lg shadow" />}
         <h2 className="m-0 text-xl font-bold text-title [overflow-wrap:anywhere]">{book.title || 'Unknown title'}</h2>
         <span className="self-start"><Badge read={book.read} /></span>
-        <Button disabled={busy} onClick={() => void patch(book.read ? { read: false } : { read: true, ...(book.readAt ? {} : { readAt: todayIso() }) }, '')} aria-pressed={!!book.read}>{book.read ? 'Mark as to read' : 'Mark as read'}</Button>
+        <Button disabled={busy} onClick={() => void patch(book.read ? { read: false } : { read: true, ...(book.readAt ? {} : { readAt: todayIso() }) }, '')} aria-pressed={!!book.read}>{book.read ? 'Mark as unread' : 'Mark as read'}</Button>
         {book.read && (
           <div className="flex flex-col gap-2 rounded-xl bg-paper p-4 shadow-sm">
             <Stars value={ratingOf(book)} disabled={busy} onChange={(v) => void patch({ rating: v || null }, '')} />
