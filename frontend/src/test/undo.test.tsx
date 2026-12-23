@@ -27,7 +27,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe('Annulla l’eliminazione', () => {
   it('scheda libro: il toast ha «Annulla» e il libro torna in elenco', async () => {
     const calls = server();
-    open(`/book/${A.isbn}`);
+    open(`/libro/${A.isbn}`);
     await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete' }));
     await screen.findByText('Book deleted');
@@ -57,7 +57,7 @@ describe('Annulla l’eliminazione', () => {
   });
 
   it('ripristino tardivo: mostra l’errore del server', async () => {
-    server({ status: 404, body: { error: 'Niente da ripristinare' } });
+    server({ status: 404, body: { error: 'Nothing to restore' } });
     open('/libreria');
     await userEvent.click(await screen.findByRole('button', { name: 'Select' }));
     await userEvent.click(screen.getByRole('button', { name: 'Select all shown' }));

@@ -57,7 +57,7 @@ describe.each([360, 390])('Annulla «Togli» dai desideri a %i px', (w) => {
   });
 
   it('ripristino scaduto: mostra l’errore e la lista non cambia', async () => {
-    server({ status: 404, body: { error: 'Niente da ripristinare' } });
+    server({ status: 404, body: { error: 'Nothing to restore' } });
     open();
     await userEvent.click(await screen.findByRole('button', { name: 'Remove Narnia from your wishlist' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));

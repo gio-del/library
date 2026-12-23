@@ -53,7 +53,7 @@ describe.each([360, 390])('desideri da un link di Amazon a %i px', (w) => {
   });
 
   it('link rifiutato: messaggio sotto il campo, nessun desiderio', async () => {
-    server({ error: 'Non è un link di Amazon' });
+    server({ error: 'This is not an Amazon link' });
     open();
     await userEvent.type(await screen.findByLabelText('Paste the Amazon link'), 'ciao');
     await userEvent.click(screen.getByRole('button', { name: 'Add to wishlist' }));

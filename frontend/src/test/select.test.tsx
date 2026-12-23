@@ -76,7 +76,7 @@ describe('selezione multipla', () => {
   });
 
   it('se la richiesta fallisce dice quanti libri non sono stati aggiornati', async () => {
-    server({ error: 'Errore del server' }, 500);
+    server({ error: 'Server error' }, 500);
     open();
     await userEvent.click(await screen.findByRole('button', { name: 'Select' }));
     await userEvent.click(screen.getByRole('button', { name: 'Select Narnia' }));

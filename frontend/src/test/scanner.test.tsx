@@ -31,7 +31,7 @@ function server() {
     if (key === 'GET /api/auth/status') return new Response(JSON.stringify({ authenticated: true }));
     if (key === 'GET /api/books') return new Response('[]');
     if (key === `GET /api/books/${ISBN}`) return new Response(JSON.stringify({ isbn: ISBN, title: 'Mansfield Park', authors: ['Jane Austen'] }));
-    return new Response(JSON.stringify({ error: 'Non trovato' }), { status: 404 });
+    return new Response(JSON.stringify({ error: 'Not found' }), { status: 404 });
   }));
   return calls;
 }
@@ -113,7 +113,7 @@ describe('Scansione continua', () => {
       if (key === 'GET /api/wishlist') return new Response('[]');
       if (key === 'POST /api/books') return new Response(JSON.stringify({ status: 'saved', book: { isbn: ISBN, title: 'Mansfield Park', authors: [] } }));
       if (key === `DELETE /api/books/${ISBN}`) return new Response('{}');
-      return new Response(JSON.stringify({ error: 'Non trovato' }), { status: 404 });
+      return new Response(JSON.stringify({ error: 'Not found' }), { status: 404 });
     }));
     camera();
     open();
@@ -143,7 +143,7 @@ describe('Inventario', () => {
       if (key === 'GET /api/auth/status') return new Response(JSON.stringify({ authenticated: true }));
       if (key === 'GET /api/books') return new Response(JSON.stringify(books));
       if (key === 'POST /api/books') { const b = { isbn: '9781234567897', title: 'Nuovo', authors: [] }; books = [...books, b]; return new Response(JSON.stringify({ status: 'saved', book: b })); }
-      return new Response(JSON.stringify({ error: 'Non trovato' }), { status: 404 });
+      return new Response(JSON.stringify({ error: 'Not found' }), { status: 404 });
     }));
     camera();
     open();

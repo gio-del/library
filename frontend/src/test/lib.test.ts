@@ -175,7 +175,7 @@ describe('ordini per lettura e anno', () => {
     expect(groupLabel(l[1], 'year')).toBe('1999');
     expect(groupLabel(l[0], 'year')).toBe('#');
     expect(groupLabel(l[3], 'year')).toBe('#');
-    expect(groupLabel(l[1], 'read')).toBe(new Date(2026, 0, 1).toLocaleDateString('it', { month: 'short', year: 'numeric' }));
+    expect(groupLabel(l[1], 'read')).toBe(new Date(2026, 0, 1).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }));
     expect(groupLabel(l[0], 'read')).toBe('#');
     expect(groupLabel(l[3], 'read')).toBe('#');
   });

@@ -18,7 +18,7 @@ function server(opts: { coverRead?: boolean; read?: () => Promise<Response> } = 
     if (key === 'GET /api/books') return new Response(JSON.stringify([BOOK]));
     if (key === 'GET /covers/a.jpg') return new Response('jpeg');
     if (key === 'POST /api/cover-read') return opts.read ? opts.read() : new Response(JSON.stringify(READ));
-    return new Response(JSON.stringify({ error: 'Non trovato' }), { status: 404 });
+    return new Response(JSON.stringify({ error: 'Not found' }), { status: 404 });
   }));
   return calls;
 }
@@ -71,7 +71,7 @@ describe('lettura dalla foto', () => {
   });
 
   it('mostra gli errori in italiano', async () => {
-    server({ read: async () => new Response(JSON.stringify({ error: 'La lettura ha impiegato troppo tempo' }), { status: 504 }) });
+    server({ read: async () => new Response(JSON.stringify({ error: 'The reading took too long' }), { status: 504 }) });
     const { container } = open('/scansiona/manuale');
     await screen.findByLabelText('Title (required)');
     await pick(container);
@@ -91,7 +91,7 @@ describe('lettura dalla foto', () => {
 
   it('nella scheda, in modifica, riempie solo i campi vuoti', async () => {
     const calls = server();
-    open('/book/9780306406157');
+    open('/libro/9780306406157');
     expect(screen.queryByRole('button', { name: 'Read data from photo' })).not.toBeInTheDocument();
     await userEvent.click(await screen.findByRole('button', { name: /Edit/ }));
     await userEvent.click(await screen.findByRole('button', { name: 'Read data from photo' }));
