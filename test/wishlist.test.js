@@ -95,3 +95,21 @@ test('added by hand with the ISBN of a wish: the wish is removed and its cover s
   assert.deepStrictEqual(await call('GET', '/api/wishlist'), []);
   assert.deepStrictEqual(await coverOf(), COVER);
 });
+
+test('wish from a search result: its title and authors are used only where the sources give nothing', async (t) => {
+  const { state, call } = await start(t);
+  await call('DELETE', `/api/wishlist/${ISBN}`);
+  const known = { isbn: ISBN, title: '  Chosen title ', authors: ['Ada Rossi', ' '] };
+  const down = await call('POST', '/api/wishlist', known);
+  assert.deepStrictEqual([down.status, down.item.title, down.item.authors, down.item.cover], ['saved', 'Chosen title', ['Ada Rossi'], null]);
+  assert.strictEqual((await call('POST', '/api/wishlist', known)).status, 'exists');
+  assert.strictEqual((await call('GET', '/api/wishlist')).length, 1);
+  await call('DELETE', `/api/wishlist/${ISBN}`);
+  state.mode = 'partial';
+  const partial = await call('POST', '/api/wishlist', known);
+  assert.deepStrictEqual([partial.item.title, partial.item.authors], ['From the catalog', ['Ada Rossi']]);
+  await call('DELETE', `/api/wishlist/${ISBN}`);
+  assert.deepStrictEqual(await call('POST', '/api/wishlist', { isbn: ISBN, title: 3 }), { error: 'Invalid field' });
+  assert.deepStrictEqual(await call('POST', '/api/wishlist', { isbn: ISBN, authors: 'Ada' }), { error: 'Invalid authors' });
+  assert.deepStrictEqual(await call('GET', '/api/wishlist'), []);
+});

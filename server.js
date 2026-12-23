@@ -155,13 +155,16 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
     return { status: 201, body: { status: 'saved', book } };
   }
 
-  async function addWish(isbn) {
+  // `known` ({title, authors}, e.g. from a chosen search result) fills what the sources do not give.
+  async function addWish(isbn, known = {}) {
     if (await store.get(isbn)) return { status: 409, body: { error: 'It is already in your library' } };
     const have = await wishlist.get(isbn);
     if (have) return { status: 200, body: { status: 'exists', item: have } };
     const item = { isbn, title: '', authors: [], cover: null, added: new Date(now()).toISOString() };
     await fillBook(item);
-    const { title, authors, cover } = item;
+    const title = item.title || known.title || '';
+    const authors = (item.authors || []).length ? item.authors : known.authors || [];
+    const { cover } = item;
     const wish = { isbn, title, authors, cover, added: item.added };
     if (!(await wishlist.add(wish))) return { status: 200, body: { status: 'exists', item: await wishlist.get(isbn) } };
     return { status: 201, body: { status: 'saved', item: wish } };
@@ -304,9 +307,12 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
     }
     if (p === '/api/wishlist' && req.method === 'GET') return send(res, 200, await wishlist.list());
     if (p === '/api/wishlist' && req.method === 'POST') {
-      const isbn = normalize((await readJson(req)).isbn);
+      const b = await readJson(req);
+      const isbn = normalize(b.isbn);
       if (!isbn) return send(res, 400, { error: 'Invalid ISBN' });
-      const r = await addWish(isbn);
+      const f = cleanFields({ ...('title' in b && { title: b.title }), ...('authors' in b && { authors: b.authors }) });
+      if (f.error) return send(res, 400, { error: f.error });
+      const r = await addWish(isbn, f.fields);
       return send(res, r.status, r.body);
     }
     if (p === '/api/wishlist/amazon' && req.method === 'POST') {

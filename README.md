@@ -49,7 +49,7 @@ Sources not queried (because an earlier one already found the book) do not appea
 
 ## Wishlist from Amazon
 
-The «Wishlist» screen has the «Paste the Amazon link» field, which works on every phone. On Android, with the app installed, «Library» also appears among the «Share» targets (`share_target` in the manifest; if the app was already installed Android may take a while to update it). Safari on iPhone does not support this: use the field there.
+The «Wishlist» screen has the «Paste the Amazon link» field, which works on every phone. A book you do not have in your hands can also be added with «Search for a book»: write the title (and the author, if you like) and tap a result; results without an ISBN cannot be added. On Android, with the app installed, «Library» also appears among the «Share» targets (`share_target` in the manifest; if the app was already installed Android may take a while to update it). Safari on iPhone does not support this: use the field there.
 
 ## API
 
@@ -82,7 +82,7 @@ Notes, goal and wishlist:
 
 - `GET /api/notes` and `PUT /api/notes {text, rev}`: a single notepad; `rev` is the revision read, so newer changes are not lost; too long a text or a non-integer `rev` give 400.
 - `GET /api/goal` and `PUT /api/goal {goal}`: yearly reading goal, saved in `DATA_DIR/goal.json`; `goal` is an integer from 1 to 999, other values give 400; without a goal `GET` answers `{goal: null}`.
-- `GET /api/wishlist`, `POST /api/wishlist {isbn}`, `DELETE /api/wishlist/:isbn`: the list of books to buy, separate from the library, saved in `DATA_DIR/wishlist.json` with atomic write and `.bak` copy. `POST` looks up title, authors and cover, answers 201 `{status:'saved', item}`, 200 `{status:'exists', item}` if already on the wishlist and 409 if the ISBN is already in the library; `DELETE` answers 404 if not there.
+- `GET /api/wishlist`, `POST /api/wishlist {isbn, title?, authors?}`, `DELETE /api/wishlist/:isbn`: the list of books to buy, separate from the library, saved in `DATA_DIR/wishlist.json` with atomic write and `.bak` copy. `POST` looks up title, authors and cover (the optional `title` and `authors` are used where the sources give nothing), answers 201 `{status:'saved', item}`, 200 `{status:'exists', item}` if already on the wishlist and 409 if the ISBN is already in the library; `DELETE` answers 404 if not there.
 - `POST /api/wishlist/amazon {text}`: adds the book from an Amazon link, also inside a shared text: same answers as `POST`, 400 with a message if it is not an Amazon link or has no ISBN-10 (Kindle `B0…` codes have none), 502 if a short link does not open. The server contacts only `amzn.eu` and `amzn.to`, over https with a timeout, and reads only the redirect address.
 - `POST /api/wishlist/restore`: undoes the last removal. The server keeps in memory for 60 seconds the last removed wish with position and cover and puts it back as it was; answers `{item, index}`, 404 if there is nothing or it expired, 409 if meanwhile it is back on the wishlist or in the library. Adding the book with `POST /api/books` removes it from the wishlist.
 

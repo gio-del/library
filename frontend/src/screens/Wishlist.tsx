@@ -1,13 +1,14 @@
-import { ExternalLink, Plus, Share2, Trash2 } from 'lucide-react';
+import { ExternalLink, Plus, Search, Share2, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { amazonSearchUrl, wishlistText } from '../lib/books';
 import { api, ApiError } from '../lib/api';
 import { shareText } from '../lib/share';
-import type { Book, WishItem } from '../lib/types';
+import type { Book, Candidate, WishItem } from '../lib/types';
 import { useBooks } from '../state/books';
 import { Button, Cover, Field, Input, Msg } from '../components/ui';
 import { SubPage } from '../components/SubPage';
+import { SearchResults, useSearch } from '../components/SearchResults';
 import { useToast } from '../components/Toast';
 
 export function Wishlist() {
@@ -58,6 +59,34 @@ export function Wishlist() {
     setLink(text);
     void addLink(text).then((done) => { if (done) setParams({}, { replace: true, state: { shared: true } }); });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const search = useSearch();
+  const [searching, setSearching] = useState(false);
+  const [title, setTitle] = useState('');
+  const [author, setAuthor] = useState('');
+  const [titleErr, setTitleErr] = useState('');
+
+  function submitSearch(e: FormEvent) {
+    e.preventDefault();
+    if (title.trim()) void search.run(title, author);
+    else setTitleErr('Write the title first');
+  }
+
+  async function addResult(c: Candidate) {
+    if (addingRef.current) return;
+    addingRef.current = true;
+    setAdding(true);
+    try {
+      const r = await api<{ status: 'saved' | 'exists' }>('POST', '/api/wishlist', { isbn: c.isbn, title: c.title, authors: c.authors });
+      toast(r.status === 'exists' ? 'Already on your wishlist' : 'Added to your wishlist');
+      setSearching(false);
+      setTitle('');
+      setAuthor('');
+      setItems(await api<WishItem[]>('GET', '/api/wishlist'));
+    } catch (e) { toast((e as Error).message, true); }
+    addingRef.current = false;
+    setAdding(false);
+  }
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -116,8 +145,21 @@ export function Wishlist() {
         </Field>
         <Button type="submit" className="w-full" disabled={adding}><Plus aria-hidden className="size-5" />{adding ? 'Looking for the book…' : 'Add to wishlist'}</Button>
       </form>
+      <Button variant="ghost" className="mb-3 w-full" aria-expanded={searching} onClick={() => setSearching((s) => !s)}><Search aria-hidden className="size-5" />Search for a book</Button>
+      {searching && (
+        <form onSubmit={submitSearch} noValidate className="mb-4 rounded-2xl bg-paper px-3 pb-3 pt-px shadow-sm">
+          <Field label="Title" error={titleErr}>
+            <Input autoFocus value={title} onChange={(e) => { setTitle(e.target.value); setTitleErr(''); }} enterKeyHint="search" autoComplete="off" />
+          </Field>
+          <Field label="Author (optional)">
+            <Input value={author} onChange={(e) => setAuthor(e.target.value)} enterKeyHint="search" autoComplete="off" />
+          </Field>
+          <Button type="submit" className="w-full" disabled={adding || search.busy}>{adding ? 'Adding the book…' : 'Search'}</Button>
+        </form>
+      )}
+      <SearchResults search={search} emptyText="No results. Check the title, or search without the author." action="Add to wishlist" blocked={(c) => (c.isbn ? '' : 'Cannot be added: this result has no ISBN.')} onPick={(c) => void addResult(c)} />
       {!err && items !== null && <Button className="mb-3" disabled={items.length === 0} onClick={() => void share()}><Share2 aria-hidden className="size-5" />Share the list</Button>}
-      {err ? <Msg text={err} error /> : items === null ? <Msg text="Loading…" /> : items.length === 0 ? <Msg text="Your wishlist is empty: paste an Amazon link above or add books from the Scan screen." /> : (
+      {err ? <Msg text={err} error /> : items === null ? <Msg text="Loading…" /> : items.length === 0 ? <Msg text="Your wishlist is empty: paste an Amazon link above, search for a book or add books from the Scan screen." /> : (
         <ul className="m-0 flex list-none flex-col gap-3 p-0">
           {items.map((w) => (
             <li key={w.isbn} className="flex gap-3 rounded-2xl bg-paper p-3 shadow-sm">
