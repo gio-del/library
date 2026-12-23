@@ -1,11 +1,12 @@
-# library — regole del Project
+# library — Project rules
 
-Scan ISBN e libreria virtuale (webapp Node). Il codice vive solo su questo remote.
+ISBN scanner and virtual library (Node webapp). The code lives only on this remote.
 
-- **Backend**: solo moduli `node:*`, nessuna dipendenza npm (`server.js`, `lib/`). **Frontend** in `frontend/` (decisione dell'owner, 2026-10-28, #30): Vite, React, TypeScript, Tailwind 4, Radix, lucide-react, vitest; la build va in `public/` (ignorata da git) e il backend la serve. Nuove dipendenze del frontend: solo con lockfile e `npm ci`.
-- **Sicuro di default**: ascolto su `LISTEN_HOST` locale (`127.0.0.1`), mai `0.0.0.0` di default; il server non parte senza password; CSP stretta; i dati di terzi (Open Library) si mostrano solo con `textContent`, mai `innerHTML`.
-- **Test per ogni modifica**: `./ci` (frontend: lint, vitest, build; backend: `node --test`) deve restare verde. Ogni schermata ha test di interazione (tocchi ripetuti, larghezza telefono).
-- **UI in italiano**, pensata per il telefono: bersagli da toccare >= 44px con 8px di spazio, contrasto 4.5:1, icone SVG (non emoji), `prefers-reduced-motion`, nessuno scroll orizzontale.
-- **Tema**: la palette viene dal logo ex libris (drago, gigli, luna) ed è in variabili CSS (`@theme` di `frontend/src/index.css`); ogni UI nuova le usa, niente colori scritti a mano.
-- Nessun dato personale né valore dell'ambiente di deploy nel repo; `data/` è ignorata da git.
-- Segnalazioni e lavoro: issue su GitHub.
+- **Backend**: `node:*` modules only, no npm dependencies (`server.js`, `lib/`). **Frontend** in `frontend/` (owner's decision, 2026-10-28, #30): Vite, React, TypeScript, Tailwind 4, Radix, lucide-react, vitest; the build goes to `public/` (ignored by git) and the backend serves it. New frontend dependencies: only with a lockfile and `npm ci`.
+- **Secure by default**: listens on a local `LISTEN_HOST` (`127.0.0.1`), never `0.0.0.0` by default; the server does not start without a password; strict CSP; third-party data (Open Library) is shown only with `textContent`, never `innerHTML`.
+- **Tests for every change**: `./ci` (frontend: lint, vitest, build; backend: `node --test`) must stay green. Every screen has interaction tests (repeated taps, phone width).
+- **UI in English**, designed for the phone: touch targets >= 44px with 8px spacing, 4.5:1 contrast, SVG icons (no emoji), `prefers-reduced-motion`, no horizontal scroll.
+- **Language**: code comments, texts, logs and docs are in English. Some saved values are Italian (genre names, language names, CSV columns) and so are URL paths (`/libreria`, `/libro/:isbn`…): data and addresses stay as they are, only what is shown is translated (`genreLabel`, `languageLabel` in `frontend/src/lib/books.ts`).
+- **Theme**: the palette comes from the ex libris logo (dragon, lilies, moon) and is in CSS variables (`@theme` in `frontend/src/index.css`); every new UI uses them, no hand-written colors.
+- No personal data or deploy environment values in the repo; `data/` is ignored by git.
+- Reports and work: GitHub issues.
