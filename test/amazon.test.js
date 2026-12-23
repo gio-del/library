@@ -23,14 +23,14 @@ test('senza ISBN o fuori dagli host in lista: errore in italiano e nessuna richi
     ['https://www.amazon.it/dp/B08N5WRWNW', /Kindle/],
     ['https://www.amazon.it/dp/0306406153', /ISBN/],
     ['https://www.amazon.it/s?k=dune', /ISBN/],
-    ['https://evil.example/dp/0306406152', /Non è un link/],
-    ['https://amazon.it.evil.example/dp/0306406152', /Non è un link/],
-    ['https://amzn.eu@evil.example/d/x', /Non è un link/],
-    ['https://amzn.eu:8443/d/x', /Non è un link/],
-    ['http://127.0.0.1/dp/0306406152', /Non è un link/],
-    ['file:///etc/passwd', /Non è un link/],
-    ['solo parole', /Non è un link/],
-    [undefined, /Non è un link/],
+    ['https://evil.example/dp/0306406152', /not an Amazon link/],
+    ['https://amazon.it.evil.example/dp/0306406152', /not an Amazon link/],
+    ['https://amzn.eu@evil.example/d/x', /not an Amazon link/],
+    ['https://amzn.eu:8443/d/x', /not an Amazon link/],
+    ['http://127.0.0.1/dp/0306406152', /not an Amazon link/],
+    ['file:///etc/passwd', /not an Amazon link/],
+    ['solo parole', /not an Amazon link/],
+    [undefined, /not an Amazon link/],
   ];
   for (const [text, msg] of cases) {
     const r = await resolveIsbn(text, noFetch);

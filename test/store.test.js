@@ -135,7 +135,7 @@ test('copia giornaliera: se la cartella non è scrivibile il salvataggio riesce'
     assert.strictEqual(await s.add({ isbn: '1' }), true);
     assert.strictEqual(JSON.parse(fs.readFileSync(path.join(dir, 'books.json'), 'utf8')).length, 1);
   } finally { console.warn = warn; }
-  assert.ok(logs.some((m) => /copia giornaliera/.test(m)));
+  assert.ok(logs.some((m) => /daily copy/.test(m)));
 });
 
 test('bulk: una sola scrittura, eliminazione, ripristino se il salvataggio fallisce', async () => {
