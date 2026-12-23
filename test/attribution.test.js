@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { controlla } = require('../scripts/attribution.js');
+const { check } = require('../scripts/attribution.js');
 
 // I nomi sono composti a runtime: il repo non deve contenerli per intero.
 const NOME = ['Cla', 'ude'].join('');
@@ -24,14 +24,14 @@ const pulito = () => ({
 });
 
 test('PR pulita passa', () => {
-	assert.deepEqual(controlla(pulito()), []);
+	assert.deepEqual(check(pulito()), []);
 });
 
 test(`il nome usato come soggetto non è attribuzione`, () => {
 	const pr = pulito();
 	pr.body = `Serve una chiave API di ${NOME}. Il produttore è ${PRODUTTORE}.`;
 	pr.commits[0].message = `docs: ${NOME} come fonte dei dati`;
-	assert.deepEqual(controlla(pr), []);
+	assert.deepEqual(check(pr), []);
 });
 
 test('trailer di co-autore', () => {
@@ -42,11 +42,11 @@ test('trailer di co-autore', () => {
 	]) {
 		const pr = pulito();
 		pr.commits[0].message += `\n\n${t}`;
-		assert.equal(controlla(pr).length, 1, t);
+		assert.equal(check(pr).length, 1, t);
 	}
 	const pr = pulito();
 	pr.commits[0].message += '\n\nCo-authored-by: Mario Rossi <mario@example.com>';
-	assert.deepEqual(controlla(pr), []);
+	assert.deepEqual(check(pr), []);
 });
 
 test('trailer o link di sessione', () => {
@@ -56,7 +56,7 @@ test('trailer o link di sessione', () => {
 	]) {
 		const pr = pulito();
 		pr.body = `Fatto.\n\n${t}`;
-		assert.equal(controlla(pr).length, 1, t);
+		assert.equal(check(pr).length, 1, t);
 	}
 });
 
@@ -70,21 +70,21 @@ test('frasi generated/written/created/assisted', () => {
 	]) {
 		const pr = pulito();
 		pr.title = f;
-		assert.equal(controlla(pr).length, 1, f);
+		assert.equal(check(pr).length, 1, f);
 	}
 });
 
-test('emoji del robot', () => {
+test('robot emoji', () => {
 	const pr = pulito();
 	pr.commits[0].message += '\n\n\u{1F916} fatto';
-	assert.equal(controlla(pr).length, 1);
+	assert.equal(check(pr).length, 1);
 });
 
 test('autore o committer con nome o email dell\'assistente', () => {
 	for (const campo of ['authorName', 'authorEmail', 'committerName', 'committerEmail']) {
 		const pr = pulito();
 		pr.commits[0][campo] = campo.endsWith('Email') ? NOREPLY : `${NOME} Code`;
-		assert.equal(controlla(pr).length, 1, campo);
+		assert.equal(check(pr).length, 1, campo);
 	}
 });
 
@@ -92,5 +92,5 @@ test('titolo e corpo della PR sono controllati', () => {
 	const pr = pulito();
 	pr.title = 'fix \u{1F916}';
 	pr.body = `Co-authored-by: ${NOME} <${NOREPLY}>`;
-	assert.equal(controlla(pr).length, 2);
+	assert.equal(check(pr).length, 2);
 });

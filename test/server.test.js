@@ -60,7 +60,7 @@ test('login: password errata 401, cookie sicuro, limite ai tentativi, logout', a
   assert.strictEqual((await call('POST', '/api/login', { password: 'segreto' })).status, 429);
 });
 
-test('POST libro: trovato (con copertina), duplicato, ISBN non valido, non trovato, timeout', async (t) => {
+test('POST libro: trovato (con copertina), duplicato, Invalid ISBN, non trovato, timeout', async (t) => {
   const { call, login, dataDir } = await start(t);
   const c = await login();
   let r = await call('POST', '/api/books', { isbn: '0-306-40615-2' }, c);
@@ -89,7 +89,7 @@ test('POST libro: trovato (con copertina), duplicato, ISBN non valido, non trova
   assert.strictEqual((await call('DELETE', '/api/books/9780306406157', undefined, c)).status, 404);
 });
 
-test('richiesta troppo grande: 413; pagine statiche con CSP', async (t) => {
+test('richiesta too large: 413; pagine statiche con CSP', async (t) => {
   const { call, login } = await start(t);
   const c = await login();
   assert.strictEqual((await call('POST', '/api/books', { isbn: 'x'.repeat(10000) }, c)).status, 413);
@@ -106,7 +106,7 @@ test('app installabile: manifest, icone e sw.js senza sessione; il resto resta c
   assert.strictEqual(res.status, 200);
   assert.match(res.headers.get('content-type'), /^application\/manifest\+json/);
   const m = await res.json();
-  assert.strictEqual(m.name, 'Libreria');
+  assert.strictEqual(m.name, 'Library');
   assert.strictEqual(m.start_url, '/');
   assert.strictEqual(m.display, 'standalone');
   for (const size of ['192x192', '512x512']) {
@@ -434,7 +434,7 @@ test('export JSON e CSV: sessione richiesta, allegato; import aggiunge e non sov
   const cookie = await login();
   await call('POST', '/api/books', { manual: true, title: 'Mio libro', authors: ['Ada'] }, cookie);
   const j = await call('GET', '/api/books/export?format=json', undefined, cookie);
-  assert.match(j.headers.get('content-disposition'), /^attachment; filename="libreria-.*\.json"$/);
+  assert.match(j.headers.get('content-disposition'), /^attachment; filename="library-.*\.json"$/);
   const exported = JSON.parse(await j.text()).books;
   assert.strictEqual(exported[0].title, 'Mio libro');
   const c = await call('GET', '/api/books/export?format=csv', undefined, cookie);
@@ -508,7 +508,7 @@ test('note e obiettivo: andata e ritorno con export e import, senza sovrascriver
   assert.ok(!('notes' in bad) && !('goal' in bad));
 });
 
-test('import: JSON malformato 400, corpo troppo grande 413', async (t) => {
+test('import: JSON malformato 400, corpo too large 413', async (t) => {
   const { login, call } = await start(t);
   const cookie = await login();
   const base = (await call('GET', '/api/auth/status')).url.replace('/api/auth/status', '');
@@ -580,7 +580,7 @@ test('lettura copertina: output malformato o uscita ≠ 0 danno 502 e la cartell
     const { read, bin } = await startReader(t, body);
     const r = await read();
     assert.strictEqual(r.status, 502, body);
-    assert.match((await r.json()).error, /Non riesco a leggere la copertina/);
+    assert.match((await r.json()).error, /Cannot read the cover/);
     assert.strictEqual(fs.existsSync(fs.readFileSync(path.join(bin, 'cwd.txt'), 'utf8').trim()), false);
   }
 });
