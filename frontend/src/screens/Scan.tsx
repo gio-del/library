@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import { looksLikeIsbn } from '../lib/isbn';
-import { findOtherEdition } from '../lib/books';
+import { findOtherEdition, norm } from '../lib/books';
 import { cn } from '../lib/cn';
 import type { Book, WishItem } from '../lib/types';
 import { useBooks } from '../state/books';
@@ -12,6 +12,14 @@ import { Button, Cover, Input, Msg } from '../components/ui';
 import { InventorySummary } from '../components/InventorySummary';
 
 interface Verdict { yes: boolean; wish?: boolean; book: Partial<Book>; text: string; other?: Book }
+
+interface Result { book: Partial<Book> & { isbn: string }; wish?: boolean }
+
+// Same rule as the server's text search: every word, ignoring accents and case.
+const wishMatches = (w: WishItem, q: string) => {
+  const hay = norm([w.title, ...(w.authors || []), w.isbn].join(' '));
+  return norm(q).split(/\s+/).filter(Boolean).every((word) => hay.includes(word));
+};
 
 const buzz = (p: number | number[]) => { if (navigator.vibrate) navigator.vibrate(p); };
 
@@ -24,7 +32,7 @@ export function Scan() {
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState(false);
   const [verdict, setVerdict] = useState<Verdict | null>(null);
-  const [results, setResults] = useState<Book[]>([]);
+  const [results, setResults] = useState<Result[]>([]);
   const [query, setQuery] = useState('');
   const [saving, setSaving] = useState(false);
   const seq = useRef(0);
@@ -72,18 +80,25 @@ export function Scan() {
     }
   }
 
-  // Search by title or author among the books already in the library.
+  // Search by title or author among the books in the library and on the wishlist.
   async function searchText(q: string) {
     const my = ++seq.current;
     setVerdict(null);
     say('Searching…');
     try {
-      const found = await api<Book[]>('GET', `/api/books?q=${encodeURIComponent(q)}`);
+      // An unreadable wishlist must not prevent searching the library.
+      const [found, wishes] = await Promise.all([
+        api<Book[]>('GET', `/api/books?q=${encodeURIComponent(q)}`),
+        api<WishItem[]>('GET', '/api/wishlist').then((l) => l.filter((w) => wishMatches(w, q)), (): WishItem[] => []),
+      ]);
       if (my !== seq.current) return;
-      if (!found.length) { setVerdict({ yes: false, book: {}, text: 'You don’t have it' }); say(''); return; }
-      say(found.length === 1 ? '' : `${found.length} books found`);
-      setResults(found.slice(0, 20));
-      if (found.length === 1) show(true, found[0]);
+      const wished = wishes.filter((w) => !found.some((b) => b.isbn === w.isbn));
+      const all: Result[] = [...found.slice(0, 20).map((book) => ({ book })), ...wished.slice(0, 20).map((book) => ({ book, wish: true }))];
+      const total = found.length + wished.length;
+      if (!total) { setVerdict({ yes: false, book: {}, text: 'You don’t have it' }); say(''); return; }
+      say(total === 1 ? '' : `${total} books found`);
+      setResults(all);
+      if (total === 1) show(!all[0].wish, all[0].book, all[0].wish);
     } catch (e) { if (my === seq.current) say((e as Error).message, true); }
   }
 
@@ -153,6 +168,7 @@ export function Scan() {
     try {
       const r = await api<{ book: Book; status: string }>('POST', '/api/books', { isbn: verdict.book.isbn });
       upsert(r.book);
+      setResults((l) => l.map((x) => (x.book.isbn === r.book.isbn ? { book: r.book } : x)));
       setVerdict({ yes: true, book: r.book, text: r.status === 'saved' ? 'Added to the library' : 'You already have it' });
       say('');
     } catch (e) { say((e as Error).message, true); }
@@ -171,6 +187,7 @@ export function Scan() {
   }
 
   const book = verdict?.book;
+  const mixed = results.some((r) => r.wish);
   const Icon = verdict?.yes ? CircleCheck : CircleX;
   return (
     <section className="flex flex-col gap-3">
@@ -236,8 +253,15 @@ export function Scan() {
       </form>
       {results.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
-          {results.map((b) => (
-            <li key={b.isbn}><Button variant="ghost" className="w-full justify-start py-2 text-left" onClick={() => show(true, b)}>{[b.title || 'Untitled', (b.authors || []).join(', ')].filter(Boolean).join(' — ')}</Button></li>
+          {results.map(({ book: b, wish }) => (
+            <li key={b.isbn}>
+              <Button variant="ghost" className="w-full justify-start py-2 text-left" onClick={() => show(!wish, b, wish)}>
+                <span className="min-w-0 [overflow-wrap:anywhere]">
+                  {[b.title || 'Untitled', (b.authors || []).join(', ')].filter(Boolean).join(' — ')}
+                  {mixed && <span className="flex items-center gap-1 text-sm font-normal text-muted">{wish && <Heart aria-hidden className="size-4 shrink-0" />}{wish ? 'On your wishlist' : 'In your library'}</span>}
+                </span>
+              </Button>
+            </li>
           ))}
         </ul>
       )}

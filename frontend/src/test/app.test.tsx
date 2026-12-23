@@ -870,6 +870,60 @@ describe('app', () => {
     expect(calls.filter((c) => c === 'POST /api/books')).toHaveLength(1);
   });
 
+  it.each([360, 390])('title search at %i px: a wished book says so and can be marked as bought once', async (w) => {
+    window.innerWidth = w;
+    const WISH = { isbn: '9780804429573', title: 'Città invisibili', authors: ['Italo Calvino'], cover: null };
+    const calls = server({
+      'GET /api/books?q=citta%20CALVINO': [],
+      'GET /api/wishlist': [WISH],
+      'POST /api/books': { status: 'saved', book: WISH },
+    });
+    open('/scansiona');
+    const box = await screen.findByRole('textbox', { name: 'ISBN, title or author' });
+    await userEvent.type(box, 'citta CALVINO');
+    await userEvent.dblClick(screen.getByRole('button', { name: 'Check' }));
+    expect(await screen.findByRole('heading', { name: 'It is on your wishlist' })).toBeInTheDocument();
+    expect(screen.queryByText('You don’t have it')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add to wishlist' })).not.toBeInTheDocument();
+    await userEvent.dblClick(screen.getByRole('button', { name: 'I bought it' }));
+    expect(await screen.findByRole('heading', { name: 'Added to the library' })).toBeInTheDocument();
+    expect(calls.filter((c) => c === 'POST /api/books')).toHaveLength(1);
+    expect(screen.queryByText('On your wishlist')).not.toBeInTheDocument();
+  });
+
+  it.each([360, 390])('title search at %i px: owned and wished books are labelled apart', async (w) => {
+    window.innerWidth = w;
+    server({
+      'GET /api/books?q=austen': [BOOKS[0]],
+      'GET /api/wishlist': [
+        { isbn: '9780804429573', title: 'Emma', authors: ['Jane Austen'], cover: null },
+        { isbn: '9780306406171', title: 'Dune', authors: ['Frank Herbert'], cover: null },
+      ],
+    });
+    open('/scansiona');
+    await userEvent.type(await screen.findByRole('textbox', { name: 'ISBN, title or author' }), 'austen{Enter}');
+    expect(await screen.findByText('2 books found')).toBeInTheDocument();
+    expect(screen.queryByText(/Dune/)).not.toBeInTheDocument();
+    const owned = screen.getByRole('button', { name: /Mansfield Park.*In your library/ });
+    const wished = screen.getByRole('button', { name: /Emma.*On your wishlist/ });
+    await userEvent.click(wished);
+    expect(screen.getByRole('heading', { name: 'It is on your wishlist' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'I bought it' })).toBeInTheDocument();
+    await userEvent.click(owned);
+    expect(screen.getByRole('heading', { name: 'You already have it' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'I bought it' })).not.toBeInTheDocument();
+  });
+
+  it('title search: the library still answers when the wishlist cannot be loaded', async () => {
+    window.innerWidth = 360;
+    const calls = server({ 'GET /api/books?q=narnia': [BOOKS[1]] });
+    open('/scansiona');
+    await userEvent.type(await screen.findByRole('textbox', { name: 'ISBN, title or author' }), 'narnia{Enter}');
+    expect(await screen.findByRole('heading', { name: 'You already have it' })).toBeInTheDocument();
+    expect(calls).toContain('GET /api/wishlist');
+    expect(screen.queryByText(/In your library/)).not.toBeInTheDocument();
+  });
+
   it.each([360, 390])('another edition at %i px: warning, Add anyway only once, Open the one you have', async (w) => {
     window.innerWidth = w;
     const NEW = { isbn: '9780804429573', title: 'MANSFIELD park', authors: ['Jane Austen'], cover: null };
