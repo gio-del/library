@@ -24,18 +24,18 @@ describe('books', () => {
     expect(bookGenres(b({ genres: ['Altro'] }))).toEqual(['Unclassified']);
     expect(bookGenres(b({ genres: ['Altro', 'Fantasy'] }))).toEqual(['Fantasy']);
     expect(bookGenres(b({}))).toEqual(['Unclassified']);
-    expect(bookGenres(b({ genres: ['Non-fiction'] }))).toEqual(['Non-fiction']);
+    expect(bookGenres(b({ genres: ['Saggio'] }))).toEqual(['Saggio']);
   });
   it('filtra per stato e genere e conta i generi sul filtro attivo', () => {
     const list = [b({ isbn: '1', genres: ['Narrativa'], read: true }), b({ isbn: '2', genres: ['Narrativa'] }), b({ isbn: '3', genres: ['Saggio'] })];
-    expect(filterBooks(list, 'toread', 'Fiction').map((x) => x.isbn)).toEqual(['2']);
-    expect(genreCounts(list, 'toread', '')).toEqual([['Fiction', 1], ['Non-fiction', 1]]);
-    expect(genreCounts(list, 'read', 'Non-fiction')).toEqual([['Fiction', 1], ['Non-fiction', 0]]);
+    expect(filterBooks(list, 'toread', 'Narrativa').map((x) => x.isbn)).toEqual(['2']);
+    expect(genreCounts(list, 'toread', '')).toEqual([['Narrativa', 1], ['Saggio', 1]]);
+    expect(genreCounts(list, 'read', 'Saggio')).toEqual([['Narrativa', 1], ['Saggio', 0]]);
   });
   it('conta lingue ed editori senza distinguere maiuscole, spazi o accenti e ignora i vuoti', () => {
     const list = [b({ isbn: '1', language: 'Italiano', publisher: 'Einaudi', read: true }), b({ isbn: '2', language: ' italiano ', publisher: 'einaudi' }), b({ isbn: '3', language: 'English', publisher: 'Pen\u00e9' }), b({ isbn: '4', language: '  ', publisher: 'Pene' }), b({ isbn: '5' })];
-    expect(languageCounts(list, 'all', '')).toEqual([['Italiano', 2], ['English', 1]]);
-    expect(languageCounts(list, 'read', 'English')).toEqual([['Italiano', 1], ['English', 0]]);
+    expect(languageCounts(list, 'all', '')).toEqual([['Italian', 2], ['English', 1]]);
+    expect(languageCounts(list, 'read', 'English')).toEqual([['Italian', 1], ['English', 0]]);
     expect(publisherCounts(list, 'all', '')).toEqual([['Einaudi', 2], ['Pen\u00e9', 2]]);
     expect(publisherCounts([b({})], 'all', '')).toEqual([]);
   });
@@ -120,7 +120,7 @@ describe('lingue ed editori', () => {
       ...['A', 'B', 'C', 'D', 'E'].map((p) => b({ publisher: p })),
     ];
     const s = libraryStats(l, now);
-    expect(s.languages).toEqual([['Italiano', 2], ['English', 1]]);
+    expect(s.languages).toEqual([['Italian', 2], ['English', 1]]);
     expect(s.publishers).toHaveLength(5);
     expect(s.publishers[0]).toEqual(['Einaudi', 2]);
   });

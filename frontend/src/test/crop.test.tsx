@@ -90,7 +90,7 @@ describe('Ritaglia la copertina: foto che non si carica (#65)', () => {
   it("se l'immagine non si carica mostra l'errore invece del riquadro vuoto", async () => {
     await pick();
     fireEvent.error(screen.getByAltText('Photo to crop'));
-    expect(await screen.findByRole('alert')).toHaveTextContent("Unreadable image: scegline un'altra.");
+    expect(await screen.findByRole('alert')).toHaveTextContent('Unreadable image: choose another one.');
     expect(screen.queryByTestId('crop-box')).not.toBeInTheDocument();
   });
 });

@@ -32,7 +32,7 @@ describe('Annulla l’eliminazione', () => {
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete' }));
     await screen.findByText('Book deleted');
     expect(screen.queryByRole('link', { name: /Mansfield/ })).toBeNull();
-    const undo = await screen.findByRole('button', { name: 'Cancel' });
+    const undo = await screen.findByRole('button', { name: 'Undo' });
     await userEvent.click(undo);
     await screen.findByText('Book restored');
     expect(calls.filter((c) => c === 'POST /api/books/restore')).toHaveLength(1);
@@ -46,14 +46,14 @@ describe('Annulla l’eliminazione', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Select all shown' }));
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete' }));
-    await screen.findByText('Eliminati 2 books.');
+    await screen.findByText('Deleted 2 books.');
     expect(screen.queryByRole('link', { name: /Narnia/ })).toBeNull();
-    const undo = screen.getByRole('button', { name: 'Cancel' });
+    const undo = screen.getByRole('button', { name: 'Undo' });
     await userEvent.click(undo);
-    await screen.findByText('Ripristinati 2 books.');
+    await screen.findByText('Restored 2 books.');
     expect(calls.filter((c) => c === 'POST /api/books/restore')).toHaveLength(1);
     expect(await screen.findByRole('link', { name: /Narnia/ })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 
   it('ripristino tardivo: mostra l’errore del server', async () => {
@@ -63,7 +63,7 @@ describe('Annulla l’eliminazione', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Select all shown' }));
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Nothing to restore'));
   });
 });

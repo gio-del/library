@@ -77,7 +77,7 @@ describe('Scansiona senza BarcodeDetector (Safari iOS)', () => {
     await waitFor(() => expect(detect.mock.calls.length).toBeGreaterThan(2), { timeout: 2000 });
     expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledTimes(1);
     expect(calls.filter((c) => c === `GET /api/books/${ISBN}`)).toHaveLength(1);
-    expect(screen.queryByText(/non legge i codici/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/cannot read barcodes/)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Close the camera' }));
     expect(t.stop).toHaveBeenCalled();
   });
@@ -98,7 +98,7 @@ describe('Scansiona senza BarcodeDetector (Safari iOS)', () => {
     server();
     open();
     await userEvent.click(await screen.findByRole('button', { name: 'Open the camera' }));
-    expect(await screen.findByText(/non usa la fotocamera: scrivi l’ISBN a mano/)).toBeInTheDocument();
+    expect(await screen.findByText(/cannot use the camera: type the ISBN by hand/)).toBeInTheDocument();
   });
 });
 
@@ -117,15 +117,15 @@ describe('Scansione continua', () => {
     }));
     camera();
     open();
-    await userEvent.click(await screen.findByRole('switch', { name: 'Scansione continua' }));
+    await userEvent.click(await screen.findByRole('switch', { name: 'Continuous scan' }));
     await userEvent.dblClick(screen.getByRole('button', { name: 'Open the camera' }));
-    expect(await screen.findByText('1 aggiunti')).toBeInTheDocument();
+    expect(await screen.findByText('1 added')).toBeInTheDocument();
     await waitFor(() => expect(detect.mock.calls.length).toBeGreaterThan(2), { timeout: 2000 });
     expect(calls.filter((c) => c === 'POST /api/books')).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Close the camera' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Cancel Mansfield Park' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Undo Mansfield Park' }));
     await waitFor(() => expect(calls).toContain(`DELETE /api/books/${ISBN}`));
-    expect(screen.queryByText('1 aggiunti')).not.toBeInTheDocument();
+    expect(screen.queryByText('1 added')).not.toBeInTheDocument();
   });
 });
 
@@ -147,11 +147,11 @@ describe('Inventario', () => {
     }));
     camera();
     open();
-    const sw = await screen.findByRole('switch', { name: 'Inventario' });
+    const sw = await screen.findByRole('switch', { name: 'Inventory' });
     expect(sw.closest('label')!.className).toContain('min-h-11');
     await userEvent.click(sw);
     await userEvent.dblClick(screen.getByRole('button', { name: 'Open the camera' }));
-    expect(await screen.findByText('Seen 1 di 2')).toBeInTheDocument();
+    expect(await screen.findByText('Seen 1 of 2')).toBeInTheDocument();
     await waitFor(() => expect(detect.mock.calls.length).toBeGreaterThan(2), { timeout: 2000 });
     expect(screen.getAllByText('Mansfield Park — Jane Austen')).toHaveLength(1);
     expect(screen.getByRole('region', { name: 'Not seen' })).toHaveTextContent('Orgoglio e pregiudizio');
@@ -164,7 +164,7 @@ describe('Inventario', () => {
     expect(calls.filter((c) => c === 'POST /api/books')).toHaveLength(0);
     await userEvent.dblClick(screen.getByRole('button', { name: 'Add 9781234567897' }));
     await waitFor(() => expect(calls.filter((c) => c === 'POST /api/books')).toHaveLength(1));
-    expect(await screen.findByText('Seen 2 di 3')).toBeInTheDocument();
+    expect(await screen.findByText('Seen 2 of 3')).toBeInTheDocument();
     detect.mockImplementation(async () => [{ rawValue: ISBN }]);
   });
 });

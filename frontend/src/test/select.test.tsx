@@ -39,7 +39,7 @@ describe('selezione multipla', () => {
     expect(within(toolbar).getByText('2 selected')).toBeInTheDocument();
     await userEvent.click(within(toolbar).getByRole('button', { name: 'Mark as read' }));
     await waitFor(() => expect(bodies).toEqual([{ isbns: ['9780306406157', '9780306406171'], action: 'read' }]));
-    expect((await screen.findByRole('alert')).textContent).toBe('Aggiornati 1 book, 1 non aggiornati.');
+    expect((await screen.findByRole('alert')).textContent).toBe('Updated 1 book, 1 not updated.');
     expect(screen.queryByRole('toolbar')).toBeNull();
   });
 
@@ -67,7 +67,7 @@ describe('selezione multipla', () => {
     expect(bodies).toEqual([]);
     await userEvent.click(screen.getByRole('button', { name: 'Add genre' }));
     await userEvent.click(within(screen.getByRole('group', { name: 'Genre to add' })).getByRole('button', { name: 'Classics' }));
-    await waitFor(() => expect(bodies).toEqual([{ isbns: ['9780306406164'], action: 'addGenre', value: 'Classics' }]));
+    await waitFor(() => expect(bodies).toEqual([{ isbns: ['9780306406164'], action: 'addGenre', value: 'Classici' }]));
     await userEvent.click(await screen.findByRole('button', { name: 'Select' }));
     await userEvent.click(screen.getByRole('button', { name: 'Select Narnia' }));
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
@@ -82,7 +82,7 @@ describe('selezione multipla', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Select Narnia' }));
     await userEvent.click(screen.getByRole('button', { name: 'Select Emma' }));
     await userEvent.click(screen.getByRole('button', { name: 'Mark as read' }));
-    expect((await screen.findByRole('alert')).textContent).toMatch(/Nessun book aggiornato: 2 non aggiornati/);
+    expect((await screen.findByRole('alert')).textContent).toMatch(/No book updated: 2 not updated/);
     expect(screen.getByText('2 selected')).toBeInTheDocument();
   });
 

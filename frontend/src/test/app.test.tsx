@@ -937,7 +937,7 @@ describe('app', () => {
     const links = await screen.findAllByRole('link', { name: /on Amazon/ });
     expect(links).toHaveLength(2);
     expect(links[0]).toHaveAttribute('href', 'https://www.amazon.it/s?k=9780804429573');
-    expect(links[1]).toHaveAttribute('href', 'https://www.amazon.it/s?k=Book%20%26%20co%20A%20B');
+    expect(links[1]).toHaveAttribute('href', 'https://www.amazon.it/s?k=Libro%20%26%20co%20A%20B');
     for (const l of links) {
       expect(l).toHaveAttribute('target', '_blank');
       expect(l).toHaveAttribute('rel', 'noopener noreferrer');
@@ -1088,7 +1088,7 @@ describe('scorrimento a lettere', () => {
     const scroll = vi.fn();
     window.scrollTo = scroll as unknown as typeof window.scrollTo;
     open('/libreria');
-    await screen.findByText('A book');
+    await screen.findByText('A libro');
     await sortBy('Recently added');
     expect(screen.queryByTestId('letter-rail')).not.toBeInTheDocument(); // «recenti», un solo mese
     await sortBy('Author A→Z');
@@ -1112,11 +1112,11 @@ describe('scorrimento a lettere', () => {
     server({ 'GET /api/books': many });
     window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
     open('/libreria');
-    await screen.findByText('A book');
+    await screen.findByText('A libro');
     await sortBy('Title A→Z');
     const rail = await screen.findByTestId('letter-rail');
     expect(rail).toHaveAttribute('aria-valuetext', 'A');
-    await userEvent.type(screen.getByRole('searchbox', { name: 'Search the library' }), 'z book');
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search the library' }), 'z libro');
     expect(screen.queryByTestId('letter-rail')).not.toBeInTheDocument();
     await userEvent.clear(screen.getByRole('searchbox', { name: 'Search the library' }));
     await sortBy('Rating');

@@ -34,7 +34,7 @@ const shared = `/desideri?${new URLSearchParams({ title: 'Dune', text: `Guarda $
 afterEach(() => vi.unstubAllGlobals());
 
 it('il manifest offre «Condividi → Libreria» con i parametri letti dai Desideri', () => {
-  expect((JSON.parse(manifest) as { share_target: unknown }).share_target).toEqual({ action: '/wishes', method: 'GET', params: { title: 'title', text: 'text', url: 'url' } });
+  expect((JSON.parse(manifest) as { share_target: unknown }).share_target).toEqual({ action: '/desideri', method: 'GET', params: { title: 'title', text: 'text', url: 'url' } });
 });
 
 describe.each([360, 390])('desideri da un link di Amazon a %i px', (w) => {

@@ -51,7 +51,7 @@ describe('lettura dalla foto', () => {
     expect(await screen.findByLabelText('Title (required) (from photo)')).toHaveValue('Il nome della rosa');
     expect(screen.getByLabelText('Authors (comma separated) (from photo)')).toHaveValue('Umberto Eco');
     expect(screen.getByLabelText('Publisher')).toHaveValue('Il mio'); // già compilato: intatto
-    expect(screen.getByText(/Check e premi «Save»/)).toBeInTheDocument();
+    expect(screen.getByText(/Check and press «Save»/)).toBeInTheDocument();
     expect(calls.some((c) => c.startsWith('POST /api/books'))).toBe(false); // non salva da solo
   });
 
@@ -97,7 +97,7 @@ describe('lettura dalla foto', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Read data from photo' }));
     await waitFor(() => expect(screen.getByLabelText('Title (from photo)')).toHaveValue('Il nome della rosa'));
     expect(screen.getByLabelText('Publisher')).toHaveValue('Mio editore');
-    expect(screen.getByText(/titolo, autori, lingua/)).toBeInTheDocument();
+    expect(screen.getByText(/title, authors, language/)).toBeInTheDocument();
     expect(calls.some((c) => c.startsWith('PATCH'))).toBe(false);
   });
 });

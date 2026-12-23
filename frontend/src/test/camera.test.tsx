@@ -65,7 +65,7 @@ describe('Scatta ora', () => {
     mockCamera(async () => { throw new DOMException('no', 'NotAllowedError'); });
     render(<CoverPicker onPick={() => {}} />);
     await userEvent.click(screen.getByRole('button', { name: /Take a photo/ }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(/Permesso alla fotocamera negato/);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Camera permission denied/);
     await userEvent.click(screen.getAllByRole('button', { name: 'Close' })[0]);
     expect(screen.getByText('Choose from gallery')).toBeInTheDocument();
   });
@@ -73,6 +73,6 @@ describe('Scatta ora', () => {
   it('senza fotocamera: messaggio chiaro', async () => {
     render(<CoverPicker onPick={() => {}} />);
     await userEvent.click(screen.getByRole('button', { name: /Take a photo/ }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(/galleria/);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/gallery/);
   });
 });
