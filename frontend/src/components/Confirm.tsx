@@ -2,7 +2,7 @@ import { AlertDialog } from 'radix-ui';
 import type { ReactNode } from 'react';
 import { Button } from './ui';
 
-// Conferma per le azioni che non si disfano (elimina) o che toccano tutta la libreria (Gestione).
+// Confirmation for actions that cannot be undone (delete) or that touch the whole library (management).
 export function Confirm({ open, onOpenChange, title, children, action, onConfirm, danger }: {
   open: boolean; onOpenChange(o: boolean): void; title: string; children?: ReactNode; action: string; onConfirm(): void; danger?: boolean;
 }) {

@@ -1,7 +1,7 @@
 import { Star } from 'lucide-react';
 import { cn } from '../lib/cn';
 
-// Voto da 1 a 5: toccare la stella del voto attuale lo toglie; «Senza voto» fa lo stesso.
+// Rating from 1 to 5: tapping the current rating's star removes it; «No rating» does the same.
 export function Stars({ value, onChange, disabled }: { value: number; onChange: (v: number) => void; disabled?: boolean }) {
   return (
     <div role="group" aria-label="Voto" className="flex flex-wrap items-center gap-2">

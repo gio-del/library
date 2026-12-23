@@ -7,7 +7,7 @@ import { Button, Msg } from './ui';
 
 const SOURCES: Record<string, string> = { openlibrary: 'Open Library', sbn: 'SBN', googlebooks: 'Google Books' };
 
-// Riempie solo i campi vuoti del modulo con quelli del candidato; ritorna il nuovo modulo e le chiavi riempite.
+// Fills only the empty form fields with the candidate's; returns the new form and the filled keys.
 export function fillEmpty(form: Record<string, string>, c: Candidate, keys: string[]): { form: Record<string, string>; filled: string[] } {
   const next = { ...form };
   const filled: string[] = [];
@@ -18,7 +18,7 @@ export function fillEmpty(form: Record<string, string>, c: Candidate, keys: stri
   return { form: next, filled };
 }
 
-// Pulsante «Cerca online i dati mancanti» e foglio con i candidati. Non salva nulla: passa la scelta a `onPick`.
+// «Search online for missing data» button and sheet with the candidates. Saves nothing: passes the choice to `onPick`.
 export function OnlineSearch({ title, author, onPick, className }: { title: string; author: string; onPick(c: Candidate): void; className?: string }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);

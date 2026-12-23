@@ -1,6 +1,6 @@
 'use strict';
-// Solo la pagina «Server non raggiungibile» è in cache; /api/* e copertine mai (dati dietro login).
-// Se cambia la lista dei file, cambia il nome della cache.
+// Only the «Server unreachable» page is cached; never /api/* or covers (data behind login).
+// If the list of files changes, change the cache name.
 const CACHE = 'libreria-v3';
 const FILES = ['/offline.html', '/offline.css', '/emblem.png'];
 

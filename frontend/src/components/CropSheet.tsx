@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { Sheet } from './Sheet';
 import { Button } from './ui';
 
-// Riquadro in frazioni (0..1) della foto mostrata.
+// Box in fractions (0..1) of the shown photo.
 type Rect = { x: number; y: number; w: number; h: number };
 type Corner = 'nw' | 'ne' | 'sw' | 'se';
 type Loaded = { blob: Blob; bmp: ImageBitmap; url: string };
@@ -146,7 +146,7 @@ function Body({ photo, onUse, onCancel }: { photo: Blob; onUse(b: Blob): void; o
   );
 }
 
-// Foglio «Ritaglia la copertina»: `photo` = foto scelta (null = chiuso). `onUse` riceve solo il ritaglio.
+// «Crop the cover» sheet: `photo` = chosen photo (null = closed). `onUse` receives only the crop.
 export function CropSheet({ photo, onUse, onCancel }: { photo: Blob | null; onUse(b: Blob): void; onCancel(): void }) {
   return (
     <Sheet open={!!photo} onOpenChange={(o) => { if (!o) onCancel(); }} title="Ritaglia la copertina">

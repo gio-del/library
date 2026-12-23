@@ -1,17 +1,17 @@
 import { BarcodeFormat, BinaryBitmap, DecodeHintType, HybridBinarizer, MultiFormatReader, RGBLuminanceSource } from '@zxing/library';
 
-// Lettore EAN-13 in JavaScript puro per i browser senza BarcodeDetector (Safari iOS, Firefox): niente WebAssembly, la CSP resta stretta.
+// Pure JavaScript EAN-13 reader for browsers without BarcodeDetector (Safari iOS, Firefox): no WebAssembly, the CSP stays strict.
 const reader = new MultiFormatReader();
 reader.setHints(new Map<DecodeHintType, unknown>([[DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.EAN_13]], [DecodeHintType.TRY_HARDER, true]]));
 
-// Pixel RGBA → luminanza (un byte per pixel), come la vuole zxing.
+// RGBA pixels → luminance (one byte per pixel), as zxing wants it.
 export function luminance(rgba: Uint8ClampedArray, width: number, height: number): Uint8ClampedArray {
   const out = new Uint8ClampedArray(width * height);
   for (let i = 0, p = 0; i < out.length; i++, p += 4) out[i] = (rgba[p] * 77 + rgba[p + 1] * 150 + rgba[p + 2] * 29) >> 8;
   return out;
 }
 
-// Codice letto nell'immagine in scala di grigi, o null se non ce n'è.
+// Code read in the grayscale image, or null if there is none.
 export function decodeLuminance(lum: Uint8ClampedArray, width: number, height: number): string | null {
   try {
     return reader.decode(new BinaryBitmap(new HybridBinarizer(new RGBLuminanceSource(lum, width, height, width, height, 0, 0)))).getText();
@@ -20,7 +20,7 @@ export function decodeLuminance(lum: Uint8ClampedArray, width: number, height: n
 
 const MAX_W = 960;
 
-// Stessa forma di BarcodeDetector.detect: legge un fotogramma del video ridotto a 960 px di larghezza.
+// Same shape as BarcodeDetector.detect: reads a video frame scaled down to 960 px wide.
 export function createDetector() {
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d', { willReadFrequently: true });

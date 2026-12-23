@@ -3,7 +3,7 @@ import { Pencil } from 'lucide-react';
 import { api } from '../lib/api';
 import { Button, Field, Input, Msg } from './ui';
 
-// Libri letti nell'anno `year` (data di lettura `AAAA-MM-GG`).
+// Books read in the year `year` (read date `YYYY-MM-DD`).
 export function readInYear(books: { read?: boolean; readAt?: string | null }[], year: number): number {
   return books.filter((b) => b.read && typeof b.readAt === 'string' && b.readAt.startsWith(`${year}-`)).length;
 }

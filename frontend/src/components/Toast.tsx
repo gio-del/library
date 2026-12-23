@@ -5,7 +5,7 @@ export interface ToastAction { label: string; onClick(): void }
 interface ToastValue { toast(text: string, error?: boolean, action?: ToastAction): void }
 const Ctx = createContext<ToastValue>({ toast: () => {} });
 
-// Avviso breve sopra la barra in basso; resta in una regione `aria-live`, così i lettori di schermo lo annunciano.
+// Short notice above the bottom bar; it stays in an `aria-live` region, so screen readers announce it.
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [t, setT] = useState<{ text: string; error: boolean; action?: ToastAction } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);

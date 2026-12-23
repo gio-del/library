@@ -18,14 +18,14 @@ const ORDERS: [SortOrder, string][] = [['recent', 'Aggiunti di recente'], ['read
 const DEFAULT_ORDER: SortOrder = 'author';
 const ORDER_KEY = 'library.order';
 
-// L'ordine scelto resta sul telefono: dopo il ricarico si riparte da quello, non dal predefinito.
+// The chosen order stays on the phone: after a reload it starts from that one, not from the default.
 function savedOrder(): SortOrder {
   try {
     const v = localStorage.getItem(ORDER_KEY);
     return ORDERS.some(([o]) => o === v) ? (v as SortOrder) : DEFAULT_ORDER;
   } catch { return DEFAULT_ORDER; }
 }
-function saveOrder(o: SortOrder) { try { localStorage.setItem(ORDER_KEY, o); } catch { /* spazio non disponibile: resta per questa sessione */ } }
+function saveOrder(o: SortOrder) { try { localStorage.setItem(ORDER_KEY, o); } catch { /* storage not available: it lasts for this session */ } }
 
 const MIN_RAIL = 12;
 const LONG_PRESS_MS = 500;
@@ -35,7 +35,7 @@ export function Library() {
   const { toast } = useToast();
   const store = useLibraryView();
   const { key, state: navState } = useLocation();
-  // Tornando dalla scheda di un libro (stessa voce di cronologia) si riprende da dove si era.
+  // Coming back from a book page (same history entry) resumes where we were.
   const saved = useRef(store.current?.key === key ? store.current : null).current;
   const [state, setState] = useState<ReadFilter>(saved?.state ?? 'all');
   const [genre, setGenre] = useState(saved?.genre ?? '');
@@ -63,21 +63,21 @@ export function Library() {
   const view = useRef<Omit<LibraryView, 'scrollY'>>({ key, state, genre, series, location, language, publisher, author, incomplete, minRating, order, query });
   view.current = { key, state, genre, series, location, language, publisher, author, incomplete, minRating, order, query };
 
-  // Un tocco su «Libreria» in alto naviga di nuovo qui (nuova key): azzera ricerca, filtri e posizione.
-  // Dalla scheda del libro si arriva con l'autore scelto nello stato di navigazione.
+  // A tap on «Library» at the top navigates here again (new key): resets search, filters and position.
+  // From the book page we arrive with the chosen author in the navigation state.
   useEffect(() => {
     if (first.current) { first.current = false; if (saved) return; }
     pendingScroll.current = null;
     setState('all'); setGenre(''); setSeries(typeof navState?.series === 'string' ? navState.series : ''); setLocation(''); setLanguage(''); setPublisher(''); setAuthor(typeof navState?.author === 'string' ? navState.author : ''); setIncomplete(false); setMinRating(0); setQuery(''); setOrder(savedOrder()); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
-  // All'uscita dalla Libreria si salvano i filtri e la posizione di scorrimento.
+  // When leaving the Library, filters and scroll position are saved.
   useLayoutEffect(() => () => { store.current = { ...view.current, scrollY: window.scrollY }; }, [store]);
 
   useEffect(() => { load().catch((e: Error & { status?: number }) => { if (e.status !== 401) setErr(e.message); }); }, [load]);
 
   const q = norm(query.trim());
-  // I conteggi dello stato e dei generi tengono conto della ricerca, così i numeri sui chip sono quelli che si vedranno.
+  // The state and genre counts take the search into account, so the numbers on the chips are what will be shown.
   const searched = useMemo(() => books.filter((b) => matchesQuery(b, q)), [books, q]);
   const shown = useMemo(() => sortBooks(searched.filter((b) => matchRead(b, state) && (!genre || bookGenres(b).includes(genre)) && (!series || seriesKey(seriesOf(b)) === seriesKey(series)) && (!location || norm(locationOf(b)) === norm(location)) && (!language || norm(languageOf(b)) === norm(language)) && (!publisher || norm(publisherOf(b)) === norm(publisher)) && (!author || hasAuthor(b, author)) && (!incomplete || isIncomplete(b)) && ratingOf(b) >= minRating), order, series !== ''), [searched, state, genre, series, location, language, publisher, author, incomplete, minRating, order]);
   useEffect(() => {
@@ -85,7 +85,7 @@ export function Library() {
     window.scrollTo({ top: pendingScroll.current });
     pendingScroll.current = null;
   }, [loaded, shown]);
-  // Si agisce solo sui libri scelti che i filtri mostrano ancora.
+  // Actions apply only to the chosen books that the filters still show.
   const selected = useMemo(() => shown.filter((b) => picked.has(b.isbn)).map((b) => b.isbn), [shown, picked]);
   const toggle = (isbn: string) => setPicked((cur) => { const n = new Set(cur); if (!n.delete(isbn)) n.add(isbn); return n; });
   const stopSelecting = () => { setSelecting(false); setPicked(new Set()); };

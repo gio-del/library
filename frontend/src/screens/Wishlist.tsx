@@ -21,7 +21,7 @@ export function Wishlist() {
     api<WishItem[]>('GET', '/api/wishlist').then(setItems).catch((e: Error) => setErr(e.message));
   }, []);
 
-  // «Condividi → Libreria» (share_target del manifest) apre /desideri?title=…&text=…&url=…
+  // «Share → Library» (share_target in the manifest) opens /desideri?title=…&text=…&url=…
   const [params, setParams] = useSearchParams();
   const [link, setLink] = useState('');
   const [linkErr, setLinkErr] = useState('');
@@ -29,7 +29,7 @@ export function Wishlist() {
   const addingRef = useRef(false);
   const shared = useRef(false);
 
-  // false solo se è scaduta la sessione: la condivisione resta nell'indirizzo e riparte dopo il login.
+  // false only if the session expired: the share stays in the address and resumes after login.
   async function addLink(text: string) {
     if (addingRef.current) return true;
     addingRef.current = true;
@@ -37,7 +37,7 @@ export function Wishlist() {
     setLinkErr('');
     let done = true;
     try {
-      // il link è in fondo al testo condiviso: se è troppo lungo si tiene la coda
+      // the link is at the end of the shared text: if too long, keep the tail
       const r = await api<{ status: 'saved' | 'exists' }>('POST', '/api/wishlist/amazon', { text: text.slice(-1000) });
       setLink('');
       toast(r.status === 'exists' ? 'È già tra i desideri' : 'Aggiunto ai desideri');

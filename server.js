@@ -21,7 +21,7 @@ const MAX_BODY = 4096;
 const MAX_COVER_UPLOAD = 2 * 1024 * 1024;
 const MAX_BULK_BODY = 64 * 1024;
 const MAX_IMPORT = 5 * 1024 * 1024;
-// chiave di un libro: ISBN-13, oppure «m» + 12 esadecimali per i libri aggiunti a mano senza ISBN
+// key of a book: ISBN-13, or «m» + 12 hex digits for books added by hand without an ISBN
 const KEY = '(?:\\d{13}|m[0-9a-f]{12})';
 const keyRe = (before, after = '') => new RegExp(`^${before}(${KEY})${after}$`);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -105,19 +105,19 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
     });
   }
 
-  // Cerca i dati del libro e li applica a `book` (lookup:'failed' se non trovati).
+  // Looks up the book data and applies it to `book` (lookup:'failed' if not found).
   async function saveCover(book, cover) {
     try {
       await fsp.mkdir(coversDir, { recursive: true, mode: 0o700 });
       await fsp.writeFile(path.join(coversDir, `${book.isbn}.jpg`), cover, { mode: 0o600 });
       book.cover = `${book.isbn}.jpg`;
-    } catch { /* senza copertina */ }
+    } catch { /* no cover */ }
   }
 
   async function fillBook(book, outcomes = {}, { cover = true } = {}) {
     delete book.lookup;
     let found = null;
-    try { found = await lookup(book.isbn, fetchFn, { outcomes }); } catch { /* trattato come non trovato */ }
+    try { found = await lookup(book.isbn, fetchFn, { outcomes }); } catch { /* treated as not found */ }
     if (!found) { book.lookup = 'failed'; return; }
     Object.assign(book, { title: found.title, authors: found.authors, publisher: found.publisher, year: found.year, source: found.source });
     book.subjects = found.subjects || [];
@@ -131,7 +131,7 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
     const book = { isbn, title: '', authors: [], publisher: '', year: '', cover: null, genres: classify([]), read: false, added: new Date(now()).toISOString() };
     await fillBook(book);
     if (!(await store.add(book))) return { status: 200, body: { status: 'exists', book: await store.get(isbn) } };
-    await wishlist.remove(isbn); // comprato: non è più un desiderio (la copertina resta al libro)
+    await wishlist.remove(isbn); // bought: no longer a wish (the cover stays with the book)
     return { status: 201, body: { status: 'saved', book } };
   }
 
@@ -147,8 +147,8 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
     return { status: 201, body: { status: 'saved', item: wish } };
   }
 
-  // Riprova la ricerca di un libro salvato senza dati o senza copertina.
-  // La rete dura secondi: il risultato si unisce al libro com'è adesso, solo nei campi vuoti.
+  // Retries the lookup of a book saved without data or without a cover.
+  // The network takes seconds: the result is merged into the book as it is now, only in empty fields.
   async function retryBook(isbn) {
     const old = await store.get(isbn);
     if (!old) return null;
@@ -156,10 +156,10 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
     let found = null;
     let cover = null;
     if (old.lookup !== 'failed') {
-      // dati già presenti: si cerca solo la copertina mancante
+      // data already there: only the missing cover is looked up
       if (!old.cover) cover = await fetchCover(isbn, fetchFn);
     } else {
-      try { found = await lookup(isbn, fetchFn, { outcomes: sources }); } catch { /* trattato come non trovato */ }
+      try { found = await lookup(isbn, fetchFn, { outcomes: sources }); } catch { /* treated as not found */ }
       cover = found && found.cover;
     }
     const saved = await store.update(isbn, async (cur) => {
@@ -176,20 +176,20 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
     return saved ? { book: saved, sources } : null;
   }
 
-  // Rilancia la classificazione sui libri non corretti a mano; cerca i soggetti solo per chi non li ha ancora.
+  // Re-runs classification on books not corrected by hand; looks up subjects only for those without them.
   async function classifyAll() {
     let changed = 0;
     for (const b of await store.list()) {
       if (b.genresManual) continue;
       let subjects = b.subjects;
       let dewey = b.dewey;
-      // si rilegge la fonte per chi non ha soggetti né Dewey (libri salvati prima che SBN desse il genere)
+      // re-read the source for books with neither subjects nor Dewey (saved before SBN provided the genre)
       if ((!Array.isArray(subjects) || (!subjects.length && !dewey)) && b.lookup !== 'failed' && /^\d{13}$/.test(b.isbn)) {
         try {
           const f = (await lookup(b.isbn, fetchFn, { cover: false })) || {};
           if (Array.isArray(f.subjects)) subjects = f.subjects;
           if (f.dewey) dewey = f.dewey;
-        } catch { /* resta com'è */ }
+        } catch { /* stays as is */ }
       }
       const cur = await store.get(b.isbn);
       if (!cur || cur.genresManual) continue;
@@ -204,7 +204,7 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
 
   const sameText = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 
-  // Libro inserito a mano: titolo obbligatorio, ISBN facoltativo; avvisa se titolo e autori esistono già.
+  // Book entered by hand: title required, ISBN optional; warns if title and authors already exist.
   async function addManual(b) {
     const f = cleanFields(b);
     if (f.error) return { status: 400, body: { error: f.error } };
@@ -228,24 +228,24 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
     return { status: 201, body: { status: 'saved', book } };
   }
 
-  // Ricerca testuale (senza accenti e maiuscole) su titolo, autori e ISBN.
+  // Text search (ignoring accents and case) on title, authors and ISBN.
   const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   function matches(book, q) {
     const hay = fold([book.title, ...(book.authors || []), book.isbn, book.series, book.location].join(' '));
     return fold(q).split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
   }
 
-  // Ultimo gruppo eliminato, solo in memoria: 60 secondi per ripristinarlo (copertine comprese).
+  // Last deleted group, in memory only: 60 seconds to restore it (covers included).
   const UNDO_MS = 60000;
   let lastDeleted = null;
-  let lastWishRemoved = null; // ultimo desiderio tolto, con posizione e copertina
+  let lastWishRemoved = null; // last removed wish, with position and cover
   async function rememberDeleted(gone) {
     const items = [];
     for (const book of gone) {
       let cover = null;
       if (book.cover) {
         const f = path.join(coversDir, book.cover);
-        try { cover = await fsp.readFile(f); } catch { /* copertina assente */ }
+        try { cover = await fsp.readFile(f); } catch { /* cover missing */ }
         await fsp.rm(f, { force: true });
       }
       items.push({ book, cover });
@@ -315,7 +315,7 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
       let cover = null;
       if (gone.cover && !(await store.get(isbn))) {
         const f = path.join(coversDir, gone.cover);
-        try { cover = await fsp.readFile(f); } catch { /* copertina assente */ }
+        try { cover = await fsp.readFile(f); } catch { /* cover missing */ }
         await fsp.rm(f, { force: true });
       }
       lastWishRemoved = { item: gone, index: info.index, cover, at: now() };
@@ -339,7 +339,7 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
       const disposition = { 'content-disposition': `attachment; filename="libreria-${day}.${format}"` };
       if (format === 'json') {
         const out = { books: all, wishlist: await wishlist.list() };
-        // un file di note o obiettivo illeggibile non deve impedire di salvare i libri
+        // an unreadable notes or goal file must not prevent saving the books
         const skip = (what) => (e) => { console.warn(`Esportazione senza ${what}: ${e.message}`); };
         const text = (await notes.get().catch(skip('le note')))?.text;
         const target = (await goal.get().catch(skip('l’obiettivo')))?.goal;
@@ -352,14 +352,14 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
     if (req.method === 'POST' && p === '/api/books/import') {
       const text = (await readRaw(req, MAX_IMPORT)).toString('utf8');
       let parsed = null;
-      try { parsed = JSON.parse(text); } catch { /* lo segnala parseImport */ }
+      try { parsed = JSON.parse(text); } catch { /* parseImport reports it */ }
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && parsed.covers && typeof parsed.covers === 'object' && !Array.isArray(parsed.covers) && !('books' in parsed)) {
         let restored = 0;
         let skipped = 0;
         for (const [key, enc] of Object.entries(parsed.covers).slice(0, 5000)) {
           const img = typeof enc === 'string' && keyRe('').test(key) ? Buffer.from(enc, 'base64') : null;
           const book = img && img.length <= MAX_COVER_UPLOAD && isJpeg(img) ? await store.get(key) : null;
-          // il nome del file viene dall'ISBN del libro già in libreria, mai dal file
+          // the file name comes from the ISBN of the book already in the library, never from the file
           if (!book || book.cover) { skipped++; continue; }
           const next = { ...book };
           await saveCover(next, img);
@@ -376,7 +376,7 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
       for (const b of r.books) if (await store.add(b)) added++;
       let wishlistAdded = 0;
       for (const w of r.wishlist) if (!(await store.get(w.isbn)) && (await wishlist.add(w))) wishlistAdded++;
-      // un file rovinato sul server resta com'è: i libri sono già stati importati
+      // a damaged file on the server stays as is: the books have already been imported
       const failed = (e) => { console.warn(`Importazione: ${e.message}`); return 'failed'; };
       const out = { added, skipped: r.books.length - added, invalid: r.invalid, wishlistAdded };
       const n = r.notes === undefined ? null : await notes.restore(r.notes, new Date(now()).toISOString()).catch(failed);
@@ -439,7 +439,7 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
       const done = r.updated.length + r.removed.length;
       return send(res, 200, { updated: r.updated.map((x) => x.isbn), removed: r.removed.map((x) => x.isbn), books: r.updated, done, failed: r.missing.length, unchanged: r.skipped.length });
     }
-    const lk = /^\/api\/books\/(\d{13})\/lookup$/.exec(p); // solo con ISBN
+    const lk = /^\/api\/books\/(\d{13})\/lookup$/.exec(p); // only with an ISBN
     if (req.method === 'POST' && lk) {
       const r = await retryBook(lk[1]);
       return r ? send(res, 200, r) : send(res, 404, { error: 'Non trovato' });
@@ -453,14 +453,14 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
     const one = /^\/api\/(books|lookup)\/([^/]{1,40})$/.exec(p);
     if (req.method === 'GET' && one) {
       let raw = one[2];
-      try { raw = decodeURIComponent(raw); } catch { /* resta grezzo, non valido */ }
+      try { raw = decodeURIComponent(raw); } catch { /* stays raw, invalid */ }
       const isbn = one[1] === 'books' && /^m[0-9a-f]{12}$/.test(raw) ? raw : normalize(raw);
       if (!isbn) return send(res, 400, { error: 'ISBN non valido' });
       if (one[1] === 'books') {
         const book = await store.get(isbn);
         return book ? send(res, 200, book) : send(res, 404, { error: 'Non trovato' });
       }
-      // Anteprima dalle fonti per un libro non in libreria: nessuna scrittura, mai un errore.
+      // Preview from the sources for a book not in the library: no writes, never an error.
       try {
         const found = await lookup(isbn, fetchFn);
         return send(res, 200, found ? { isbn, title: found.title, authors: found.authors, genres: classify(found.subjects, { dewey: found.dewey, title: found.title }) } : { isbn, title: '', authors: [] });
@@ -538,18 +538,18 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
       if (!auth.valid(token(req))) return send(res, 401, 'Accesso richiesto');
       try { return send(res, 200, await fsp.readFile(path.join(coversDir, `${cover[1]}.jpg`)), { 'content-type': 'image/jpeg' }); } catch { return send(res, 404, 'Non trovato'); }
     }
-    // Logo della schermata di accesso: quello dei dati (personale, fuori dal repo) se c'è, altrimenti l'emblema.
+    // Login screen logo: the one in the data dir (personal, outside the repo) if present, otherwise the emblem.
     if (p === '/logo') {
       for (const [f, type] of [['logo.png', 'image/png'], ['logo.jpg', 'image/jpeg']]) {
-        try { return send(res, 200, await fsp.readFile(path.join(config.dataDir, f)), { 'content-type': type }); } catch { /* prossimo */ }
+        try { return send(res, 200, await fsp.readFile(path.join(config.dataDir, f)), { 'content-type': type }); } catch { /* next one */ }
       }
       return send(res, 200, await fsp.readFile(path.join(publicDir, 'emblem.png')), { 'content-type': 'image/png' });
     }
-    // File della build (frontend/, Vite): i file con hash stanno in /assets/ e non cambiano mai.
+    // Build files (frontend/, Vite): hashed files live in /assets/ and never change.
     const asset = /^\/assets\/([A-Za-z0-9_.-]+\.(?:css|js|woff2|svg|png))$/.exec(p);
     const name = asset ? `assets/${asset[1]}` : p.slice(1);
     const isFile = asset || /^[a-z0-9-]+\.(html|css|js|webmanifest|png|svg)$/.test(name);
-    // Indirizzi dell'app (/libreria, /libro/123…): la pagina è la stessa, il router sceglie la schermata.
+    // App addresses (/libreria, /libro/123…): same page, the router picks the screen.
     if (!isFile && !path.extname(p)) return fsp.readFile(path.join(publicDir, 'index.html')).then((b) => send(res, 200, b, { 'content-type': TYPES['.html'] }), () => send(res, 404, 'Non trovato'));
     if (!isFile) return send(res, 404, 'Non trovato');
     const extra = { 'content-type': TYPES[path.extname(name)], ...(asset ? { 'cache-control': 'public, max-age=31536000, immutable' } : {}) };

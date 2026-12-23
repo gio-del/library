@@ -2,7 +2,7 @@ import { Dialog } from 'radix-ui';
 import { X } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-// Foglio dal basso (bottom sheet): si chiude con il tocco fuori, con Esc o con la X.
+// Bottom sheet: closes by tapping outside, with Esc or with the X.
 export function Sheet({ open, onOpenChange, title, children }: { open: boolean; onOpenChange(o: boolean): void; title: string; children: ReactNode }) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>

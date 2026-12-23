@@ -5,7 +5,7 @@ import { Button, Msg, Textarea } from '../components/ui';
 
 interface NotesRes { text: string; rev: number; history: NotesVersion[]; overwritten?: boolean }
 
-// Salvataggio automatico: una richiesta alla volta, sempre con l'ultimo testo.
+// Autosave: one request at a time, always with the latest text.
 export function Notes() {
   const [text, setText] = useState('');
   const [ready, setReady] = useState(false);

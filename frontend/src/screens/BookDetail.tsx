@@ -40,7 +40,7 @@ function rows(b: Book): [string, string][] {
 
 const SOURCE_NAMES: Record<string, string> = { openlibrary: 'Open Library', sbn: 'il catalogo SBN', googlebooks: 'Google Books' };
 
-// Distingue «la fonte non ha l'ISBN» da «la fonte non ha risposto» (errore o timeout).
+// Tells «the source does not have the ISBN» apart from «the source did not answer» (error or timeout).
 function failedText(sources?: Record<string, string>): string {
   const all = Object.keys(sources || {});
   const down = all.filter((k) => sources![k] === 'error');
@@ -124,7 +124,7 @@ export function BookDetail() {
         const g = (await api<{ genres?: string[] }>('GET', `/api/lookup/${c.isbn}`)).genres;
         const ok = (g || []).filter((x) => x !== UNCLASSIFIED).slice(0, MAX_GENRES);
         if (ok.length) { setPicked(ok); filled.push('genres'); }
-      } catch { /* i generi restano vuoti */ }
+      } catch { /* genres stay empty */ }
     }
     setCat((x) => [...new Set([...x, ...filled])]);
   }
@@ -147,7 +147,7 @@ export function BookDetail() {
       try {
         const r = await retryLookup(isbn);
         upsert(r.book);
-        // l'esito resta sulla scheda finché non si cerca di nuovo: il toast da solo spariva troppo presto
+        // the outcome stays on the page until the next search: the toast alone disappeared too soon
         setLookupMsg(r.book.lookup === 'failed'
           ? { text: failedText(r.sources), error: true }
           : { text: r.book.cover ? 'Dati trovati' : 'Dati trovati, ma la copertina non c\u2019è ancora' });

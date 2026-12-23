@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Sheet } from './Sheet';
 import { Button } from './ui';
 
-// Fotocamera posteriore in un foglio: anteprima live, «Scatta», poi «Rifai» / «Usa questa foto».
-// Il flusso si spegne sempre alla chiusura del foglio (il contenuto si smonta con lui).
+// Rear camera in a sheet: live preview, «Take», then «Retake» / «Use this photo».
+// The stream is always stopped when the sheet closes (the content unmounts with it).
 function Body({ onPhoto, onClose }: { onPhoto(b: Blob): void; onClose(): void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);

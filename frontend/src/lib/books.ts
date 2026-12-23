@@ -2,22 +2,22 @@ import type { Book } from './types';
 
 export const hasIsbn = (b: Book) => /^\d{13}$/.test(b.isbn);
 export const needsRetry = (b: Book) => hasIsbn(b) && (b.lookup === 'failed' || !b.cover);
-/** Manca almeno uno tra copertina, autori, editore e anno. */
+/** At least one of cover, authors, publisher and year is missing. */
 export const isIncomplete = (b: Book) =>
   !b.cover || authorsOf(b).length === 0 || !(typeof b.publisher === 'string' && b.publisher.trim()) || !(typeof b.year === 'number' ? Number.isFinite(b.year) && b.year !== 0 : typeof b.year === 'string' && b.year.trim());
-// Ricerca su Amazon: per ISBN-13, altrimenti (codice manuale) per titolo e autori. Solo testo pubblico del libro.
+// Amazon search: by ISBN-13, otherwise (manual code) by title and authors. Only the book's public text.
 export function amazonSearchUrl(item: { isbn: string; title?: string; authors?: string[] }): string {
   const q = /^\d{13}$/.test(item.isbn) ? item.isbn : [item.title, ...(item.authors || [])].filter(Boolean).join(' ') || item.isbn;
   return `https://www.amazon.it/s?k=${encodeURIComponent(q)}`;
 }
 export const bookTitle = (b: Book) => b.title || (hasIsbn(b) ? b.isbn : 'Senza titolo');
 
-// I generi che il server sa assegnare (lib/genres.js); la scheda del libro li offre per la correzione a mano.
+// The genres the server can assign (lib/genres.js); the book page offers them for manual correction.
 export const GENRES = ['Fantasy', 'Romantasy', 'Young adult', 'Distopico', 'Fantascienza', 'Giallo', 'Romance', 'Horror', 'Storico', 'Classici', 'Narrativa', 'Biografia', 'Saggio', 'Fumetti', 'Poesia', 'Teatro', 'Ragazzi'];
 export const MAX_GENRES = 5;
 export const UNCLASSIFIED = 'Da classificare';
 
-// «Altro» e «Senza genere» non esistono più (anche nei dati vecchi): senza generi il libro è «Da classificare».
+// «Altro» and «Senza genere» no longer exist (also in old data): a book without genres is «Unclassified».
 export function bookGenres(b: Book): string[] {
   const g = (Array.isArray(b.genres) ? b.genres : []).filter((x) => x !== 'Senza genere' && x !== 'Altro');
   return g.length ? g : [UNCLASSIFIED];
@@ -35,10 +35,10 @@ export function genreCounts(books: Book[], f: ReadFilter, selected: string): [st
 
 export const seriesOf = (b: Book) => (typeof b.series === 'string' ? b.series.trim() : '');
 
-/** Chiave di confronto della collana: senza maiuscole né spazi in eccesso. */
+/** Comparison key of a series: ignoring case and extra spaces. */
 export const seriesKey = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase();
 
-/** Quanti libri ha la collana del libro (lui compreso) e quanti letti; null se non ne esistono altri. */
+/** How many books the book's series has (itself included) and how many are read; null if there are no others. */
 export function seriesSummary(books: Book[], book: Book): { name: string; total: number; read: number } | null {
   const name = seriesOf(book);
   if (!name) return null;
@@ -48,10 +48,10 @@ export function seriesSummary(books: Book[], book: Book): { name: string; total:
   return { name, total: same.length, read: same.filter((b) => b.read).length };
 }
 
-/** Numero nella collana, se è un intero 1-999. */
+/** Number in the series, if it is an integer 1-999. */
 export const seriesNoOf = (b: Book) => (Number.isInteger(b.seriesNo) && b.seriesNo! >= 1 && b.seriesNo! <= 999 ? b.seriesNo! : 0);
 
-/** Numeri che mancano tra il più basso e il più alto inseriti nella collana; vuoto con meno di due numeri diversi. */
+/** Numbers missing between the lowest and highest entered in the series; empty with fewer than two different numbers. */
 export function missingInSeries(books: Book[], series: string): number[] {
   const key = seriesKey(series);
   if (!key) return [];
@@ -89,10 +89,10 @@ function valueCounts(books: Book[], f: ReadFilter, selected: string, of: (b: Boo
   return [...counts.values()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'it'));
 }
 
-/** Lingue dei libri con i conteggi (senza distinguere maiuscole, spazi o accenti); i valori vuoti si ignorano. */
+/** Book languages with counts (ignoring case, spaces and accents); empty values are skipped. */
 export const languageCounts = (books: Book[], f: ReadFilter, selected: string) => valueCounts(books, f, selected, languageOf);
 export const locationOf = (b: Book) => (typeof b.location === 'string' ? b.location.trim().replace(/\s+/g, ' ') : '');
-/** Posizioni dei libri con i conteggi (senza distinguere maiuscole, spazi o accenti). */
+/** Book locations with counts (ignoring case, spaces and accents). */
 export const locationCounts = (books: Book[], f: ReadFilter, selected: string) => valueCounts(books, f, selected, locationOf);
 export const publisherCounts = (books: Book[], f: ReadFilter, selected: string) => valueCounts(books, f, selected, publisherOf);
 
@@ -114,7 +114,7 @@ export function authorCounts(books: Book[], f: ReadFilter, selected: string): [s
 
 export interface AuthorTop { name: string; books: number; read: number }
 
-/** I primi `limit` autori con almeno 2 libri: per libri decrescenti, poi per cognome. */
+/** The first `limit` authors with at least 2 books: by books descending, then by surname. */
 export function topAuthors(books: Book[], limit = 5): AuthorTop[] {
   const m = new Map<string, AuthorTop>();
   for (const b of books) {
@@ -136,38 +136,38 @@ export function filterBooks(books: Book[], f: ReadFilter, genre: string): Book[]
   return books.filter((b) => matchRead(b, f) && (!genre || bookGenres(b).includes(genre)));
 }
 
-// Il voto conta solo se il libro è letto ed è un intero da 1 a 5.
+// The rating counts only if the book is read and it is an integer from 1 to 5.
 export const ratingOf = (b: Book) => (b.read && Number.isInteger(b.rating) && b.rating! >= 1 && b.rating! <= 5 ? b.rating! : 0);
 export const todayIso = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-// Chiave di confronto: minuscole, senza accenti né punteggiatura, spazi ridotti.
+// Comparison key: lowercase, without accents or punctuation, collapsed spaces.
 const workKey = (s: string | undefined) => norm(s || '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
-/** Stesso titolo normalizzato e stesso primo autore (entrambi presenti). */
+/** Same normalized title and same first author (both present). */
 export function sameWork(a: Partial<Book>, b: Partial<Book>): boolean {
   const ta = workKey(a.title), tb = workKey(b.title);
   const aa = workKey((a.authors || []).find(Boolean)), ab = workKey((b.authors || []).find(Boolean));
   return !!ta && ta === tb && !!aa && aa === ab;
 }
 
-/** Un libro già in libreria con un altro ISBN che è la stessa opera del candidato. */
+/** A book already in the library with another ISBN that is the same work as the candidate. */
 export const findOtherEdition = (books: Book[], candidate: Partial<Book>): Book | undefined =>
   books.find((b) => b.isbn !== candidate.isbn && sameWork(b, candidate));
 
 export type SortOrder = 'recent' | 'read' | 'year' | 'title' | 'author' | 'rating';
 
-/** Anno di pubblicazione numerico (intero a 1-4 cifre, anche come testo), altrimenti null. */
+/** Numeric publication year (integer of 1-4 digits, also as text), otherwise null. */
 export function yearOf(b: Book): number | null {
   const y: unknown = b.year;
   if (typeof y === 'number') return Number.isInteger(y) && y > 0 && y < 10000 ? y : null;
   return typeof y === 'string' && /^\d{1,4}$/.test(y.trim()) && Number(y) > 0 ? Number(y.trim()) : null;
 }
-/** Data di lettura `AAAA-MM-GG`, altrimenti null. */
+/** Read date `YYYY-MM-DD`, otherwise null. */
 export const readAtOf = (b: Book): string | null => (typeof b.readAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(b.readAt) ? b.readAt : null);
 export const norm = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 
-// Chiave d'ordine dell'autore: «cognome nome». Cognome = ultima parola con le particelle che la precedono («de», «van», «Le»…);
-// un nome già «Cognome, Nome» vale com'è; un solo nome vale se stesso.
+// Author sort key: «surname first name». Surname = last word with the particles before it («de», «van», «Le»…);
+// a name already «Surname, Name» is used as is; a single name stands for itself.
 const PARTICLES = new Set(['de', 'da', 'di', 'del', 'della', 'dei', 'degli', 'delle', 'dal', 'dalla', 'van', 'von', 'der', 'den', 'la', 'le', 'lo', 'du', 'des', 'dos', 'das', 'el', 'al', 'ten', 'ter', 'bin', 'ibn']);
 export function authorSortKey(name: string): string {
   const n = norm(name).replace(/\s+/g, ' ').trim();
@@ -178,13 +178,13 @@ export function authorSortKey(name: string): string {
   return [...w.slice(i), ...w.slice(0, i)].join(' ');
 }
 
-/** Il testo cercato (già normalizzato con `norm`) compare nel titolo, negli autori, nella collana, nella posizione o nelle note. */
+/** The searched text (already normalized with `norm`) appears in the title, authors, series, location or notes. */
 export const matchesQuery = (b: Book, q: string) => {
   const needle = norm(q.trim());
   return !needle || norm([b.title, ...(b.authors || []), b.series, b.location, b.notes].filter((x) => typeof x === 'string' && x).join(' ')).includes(needle);
 };
 
-// Solo per la lista: i libri senza il valore da confrontare vanno in fondo, a parità resta l'ordine di arrivo.
+// Only for the list: books without the value to compare go to the end, ties keep the arrival order.
 export function sortBooks(books: Book[], order: SortOrder, bySeriesNo = false): Book[] {
   const text = (b: Book) => (order === 'title' ? norm(b.title || '').trim() : authorSortKey(b.authors.find(Boolean) || ''));
   return [...books].sort((a, b) => {
@@ -232,7 +232,7 @@ export const STATS_GENRES = 8;
 export const STATS_MONTHS = 6;
 export const STATS_PUBLISHERS = 5;
 
-// Conta i valori testuali con nome normalizzato (maiuscole e spazi ignorati); vuoti esclusi; si mostra la prima forma incontrata.
+// Counts text values by normalized name (case and spaces ignored); empty ones excluded; the first form met is shown.
 export function countField(books: Book[], field: 'language' | 'publisher'): [string, number][] {
   const m = new Map<string, [string, number]>();
   for (const b of books) {
@@ -246,7 +246,7 @@ export function countField(books: Book[], field: 'language' | 'publisher'): [str
   return [...m.values()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'it'));
 }
 
-// Stessi conteggi della Libreria (matchRead, genreCounts); i mesi sono gli ultimi 6 fino a `now`, in ora locale.
+// Same counts as the Library (matchRead, genreCounts); months are the last 6 up to `now`, in local time.
 export function libraryStats(books: Book[], now: Date): LibraryStats {
   const key = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
   const blank = () => Array.from({ length: STATS_MONTHS }, (_, i) => {
@@ -281,7 +281,7 @@ export function libraryStats(books: Book[], now: Date): LibraryStats {
   };
 }
 
-/** Etichetta del gruppo per lo scorrimento a lettere: iniziale della chiave d'ordine, mese per «recenti», `#` per il resto; `null` = niente scorrimento (voto). */
+/** Group label for letter scrolling: initial of the sort key, month for «recent», `#` for the rest; `null` = no scrolling (rating). */
 export function groupLabel(b: Book, order: SortOrder): string | null {
   if (order === 'rating') return null;
   if (order === 'year') return String(yearOf(b) ?? '#');
@@ -298,7 +298,7 @@ export function groupLabel(b: Book, order: SortOrder): string | null {
   return /^[A-Z]$/.test(c) ? c : '#';
 }
 
-/** I gruppi nell'ordine in cui compaiono nella lista già ordinata, con il primo libro di ciascuno. */
+/** The groups in the order they appear in the already sorted list, with the first book of each. */
 export function groupStarts(sorted: Book[], order: SortOrder): { label: string; isbn: string }[] {
   const out: { label: string; isbn: string }[] = [];
   for (const b of sorted) {
@@ -308,7 +308,7 @@ export function groupStarts(sorted: Book[], order: SortOrder): { label: string; 
   return out;
 }
 
-/** Testo da condividere: un desiderio per riga, «Titolo — Autori (ISBN)»; senza titolo solo l'ISBN. */
+/** Text to share: one wish per line, «Title — Authors (ISBN)»; without a title only the ISBN. */
 export function wishlistText(items: { isbn: string; title?: string; authors?: string[] }[]): string {
   return items.map((w) => {
     const title = typeof w.title === 'string' ? w.title.trim() : '';
@@ -318,7 +318,7 @@ export function wishlistText(items: { isbn: string; title?: string; authors?: st
   }).join('\n');
 }
 
-/** Testo per consigliare un libro: titolo, autori, voto se c'è e link di ricerca. Le note personali non entrano mai. */
+/** Text to recommend a book: title, authors, rating if any and search link. Personal notes never go in. */
 export function bookShareText(b: Book): string {
   const authors = authorsOf(b).join(', ');
   const rating = ratingOf(b);

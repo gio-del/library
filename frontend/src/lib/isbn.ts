@@ -1,4 +1,4 @@
-// ISBN-13 (978/979) con cifra di controllo corretta: scarta addendum, prezzi e altri codici a barre.
+// ISBN-13 (978/979) with a correct check digit: discards add-ons, prices and other barcodes.
 export function validIsbn13(code: string): boolean {
   if (!/^97[89]\d{10}$/.test(code)) return false;
   let sum = 0;
@@ -8,7 +8,7 @@ export function validIsbn13(code: string): boolean {
 
 export const looksLikeIsbn = (text: string) => /^[\d\sXx-]{10,17}$/.test(text.trim());
 
-// ISBN-10 ricavato dall'ISBN-13 con prefisso 978 (con 979 non esiste).
+// ISBN-10 derived from an ISBN-13 with prefix 978 (none exists for 979).
 export function isbn10Of(isbn13: string): string {
   if (!/^978\d{10}$/.test(isbn13)) return '';
   const core = isbn13.slice(3, 12);

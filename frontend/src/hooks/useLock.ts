@@ -1,6 +1,6 @@
 import { useCallback, useRef } from 'react';
 
-// Esegue una azione alla volta per chiave: un secondo tocco mentre la prima è in corso viene ignorato.
+// Runs one action at a time per key: a second tap while the first is running is ignored.
 export function useLock() {
   const held = useRef(new Set<string>());
   return useCallback(async <T,>(key: string, fn: () => Promise<T>): Promise<T | undefined> => {

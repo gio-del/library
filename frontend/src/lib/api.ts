@@ -35,7 +35,7 @@ export async function readCover(blob: Blob): Promise<CoverRead> {
   return (await parse(res, url)) as CoverRead;
 }
 
-// Scala e ricodifica in JPEG: il server accetta solo JPEG.
+// Scales and re-encodes to JPEG: the server accepts only JPEG.
 export async function toJpeg(file: Blob): Promise<Blob> {
   const bmp = await createImageBitmap(file);
   const k = Math.min(1, 1000 / Math.max(bmp.width, bmp.height));

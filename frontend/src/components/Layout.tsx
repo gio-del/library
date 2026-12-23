@@ -39,7 +39,7 @@ export function BottomNav() {
 }
 
 
-// esito di note e obiettivo nell'importazione; assente = il file non li ha o sono già uguali
+// outcome of notes and goal on import; absent = the file has none or they are already identical
 type Restore = 'restored' | 'kept' | 'failed';
 const NOTES_MSG: Record<Restore, string> = { restored: 'note ripristinate', kept: 'note già presenti, non toccate', failed: 'note non ripristinate' };
 const GOAL_MSG: Record<Restore, string> = { restored: 'obiettivo ripristinato', kept: 'obiettivo già impostato, non toccato', failed: 'obiettivo non ripristinato' };
@@ -129,7 +129,7 @@ export function TopBar({ onNotesRestored }: { onNotesRestored(): void }) {
 }
 
 export function Layout() {
-  // cambia dopo un'importazione che ripristina le note: la pagina Note, se aperta, le rilegge
+  // changes after an import that restores the notes: the Notes page, if open, reloads them
   const [version, setVersion] = useState(0);
   return (
     <div className="min-h-dvh pb-[calc(6.5rem+env(safe-area-inset-bottom))]">

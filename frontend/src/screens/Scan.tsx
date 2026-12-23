@@ -72,7 +72,7 @@ export function Scan() {
     }
   }
 
-  // Ricerca per titolo o autore tra i libri già in libreria.
+  // Search by title or author among the books already in the library.
   async function searchText(q: string) {
     const my = ++seq.current;
     setVerdict(null);
@@ -87,7 +87,7 @@ export function Scan() {
     } catch (e) { if (my === seq.current) say((e as Error).message, true); }
   }
 
-  // Scansione continua: il libro nuovo si aggiunge subito, uno già noto dà solo vibrazione e avviso.
+  // Continuous scan: a new book is added at once, a known one only vibrates and warns.
   async function quickAdd(isbn: string) {
     if (handled.current.has(isbn)) return;
     handled.current.add(isbn);
@@ -108,7 +108,7 @@ export function Scan() {
     handled.current.delete(isbn);
   }
 
-  // Inventario: l'ISBN letto si segna come visto solo qui, senza scrivere sul server.
+  // Inventory: the read ISBN is marked as seen only here, without writing to the server.
   function markSeen(raw: string) {
     const isbn = raw.replace(/[\s-]/g, '');
     setSeen((l) => (l.includes(isbn) ? l : [...l, isbn]));

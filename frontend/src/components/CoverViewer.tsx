@@ -1,7 +1,7 @@
 import { Dialog } from 'radix-ui';
 import { X } from 'lucide-react';
 
-// Copertina a tutto schermo su sfondo scuro: si chiude con il tocco fuori dall'immagine, con Esc o con la X.
+// Full-screen cover on a dark background: closes by tapping outside the image, with Esc or with the X.
 export function CoverViewer({ src, title, className }: { src: string; title: string; className?: string }) {
   return (
     <Dialog.Root>

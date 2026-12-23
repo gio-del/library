@@ -12,7 +12,7 @@ interface Props {
 
 const label = (b: Book) => [b.title || b.isbn, (b.authors || []).join(', ')].filter(Boolean).join(' — ');
 
-// Riepilogo dell'inventario: calcolato dalla libreria e dagli ISBN visti in questa sessione.
+// Inventory summary: computed from the library and the ISBNs seen in this session.
 export function InventorySummary({ books, seen, adding, onAdd }: Props) {
   const seenSet = new Set(seen);
   const owned = new Set(books.map((b) => b.isbn));

@@ -3,11 +3,11 @@ import type { ReactNode } from 'react';
 import { Ornament } from './Ornament';
 import { useLocation, useNavigate } from 'react-router-dom';
 
-// Schermata a sé, senza barra in basso: freccia indietro (alla pagina precedente dell'app, se c'è) e titolo.
+// Standalone screen, without the bottom bar: back arrow (to the app's previous page, if any) and title.
 export function SubPage({ title, fallback, children }: { title: string; fallback: string; children: ReactNode }) {
   const nav = useNavigate();
   const { key, state } = useLocation();
-  // aperta da fuori (link diretto o condivisione): non c'è una pagina dell'app a cui tornare
+  // opened from outside (direct link or share): there is no app page to go back to
   const direct = key === 'default' || (state as { shared?: boolean } | null)?.shared;
   return (
     <div className="min-h-dvh pb-[env(safe-area-inset-bottom)]">

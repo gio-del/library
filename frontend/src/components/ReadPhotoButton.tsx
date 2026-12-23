@@ -4,7 +4,7 @@ import { readCover } from '../lib/api';
 import type { CoverRead } from '../lib/coverRead';
 import { Button } from './ui';
 
-// «Leggi i dati dalla foto»: chiede al server di leggere la copertina; non salva nulla.
+// «Read data from photo»: asks the server to read the cover; saves nothing.
 export function ReadPhotoButton({ getPhoto, onRead, disabled }: { getPhoto(): Promise<Blob>; onRead(r: CoverRead): string; disabled?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
