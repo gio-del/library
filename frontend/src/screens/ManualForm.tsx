@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { api, putCover, toJpeg } from '../lib/api';
 import { looksLikeIsbn } from '../lib/isbn';
+import { languageLabel } from '../lib/books';
 import type { CoverRead } from '../lib/coverRead';
 import type { Book } from '../lib/types';
 import { useBooks } from '../state/books';
@@ -73,7 +74,7 @@ export function ManualForm() {
       <form onSubmit={submit} noValidate>
         <Field label={lab('title', 'Title (required)')} error={titleErr}><Input value={f.title} onChange={set('title')} maxLength={300} /></Field>
         <Field label={lab('authors', 'Authors (comma separated)')}><Input value={f.authors} onChange={set('authors')} /></Field>
-        <OnlineSearch className="my-2 w-full" title={f.title} author={f.authors} onPick={(c) => { const r = fillEmpty(f, c, ['isbn', 'authors', 'publisher', 'year', 'pages', 'language']); setF(r.form); setCat((x) => [...new Set([...x, ...r.filled])]); }} />
+        <OnlineSearch className="my-2 w-full" title={f.title} author={f.authors} onPick={(c) => { const r = fillEmpty(f, { ...c, language: languageLabel(c.language) }, ['isbn', 'authors', 'publisher', 'year', 'pages', 'language']); setF(r.form); setCat((x) => [...new Set([...x, ...r.filled])]); }} />
         {FIELDS.map(([k, label, num]) => <Field key={k} label={lab(k, label)}><Input value={f[k]} onChange={set(k)} inputMode={num ? 'numeric' : undefined} /></Field>)}
         <Field label={lab('isbn', 'ISBN (if any)')}><Input value={f.isbn} onChange={set('isbn')} inputMode="numeric" autoComplete="off" /></Field>
         <Field label="Notes"><Textarea rows={3} maxLength={1000} value={f.notes} onChange={set('notes')} /></Field>
