@@ -126,12 +126,32 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
     if (cover && found.cover) await saveCover(book, found.cover);
   }
 
+  // The wish for a book that enters the library: its cover file (same name as the book's) goes to the book.
+  async function useWishCover(book, wish) {
+    if (book.cover || !wish || !wish.cover) return;
+    const name = `${book.isbn}.jpg`;
+    try { await fsp.access(path.join(coversDir, name)); book.cover = name; } catch { /* cover missing */ }
+  }
+
+  // An unreadable wishlist must not prevent adding a book.
+  const wishFailed = (e) => { console.warn(`Wishlist: ${e.message}`); return null; };
+
   async function addBook(isbn) {
     if (await store.get(isbn)) return { status: 200, body: { status: 'exists', book: await store.get(isbn) } };
     const book = { isbn, title: '', authors: [], publisher: '', year: '', cover: null, genres: classify([]), read: false, added: new Date(now()).toISOString() };
+    const wish = await wishlist.get(isbn).catch(wishFailed);
     await fillBook(book);
+    // what the sources did not give comes from the wish
+    if (wish) {
+      if (!book.title && wish.title) {
+        book.title = wish.title;
+        book.genres = classify(book.subjects || [], { dewey: book.dewey, title: book.title });
+      }
+      if (!(book.authors || []).length) book.authors = wish.authors || [];
+      await useWishCover(book, wish);
+    }
     if (!(await store.add(book))) return { status: 200, body: { status: 'exists', book: await store.get(isbn) } };
-    await wishlist.remove(isbn); // bought: no longer a wish (the cover stays with the book)
+    await wishlist.remove(isbn).catch(wishFailed); // bought: no longer a wish
     return { status: 201, body: { status: 'saved', book } };
   }
 
@@ -224,7 +244,9 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
       if (dup) return { status: 409, body: { status: 'duplicate', error: 'A book with the same title and author already exists', book: dup } };
     }
     const book = { isbn: isbn || `m${crypto.randomBytes(6).toString('hex')}`, title: '', authors: [], publisher: '', year: '', cover: null, read: false, manual: true, genres: classify([], { title: fields.title }), ...fields, added: new Date(now()).toISOString() };
+    if (isbn) await useWishCover(book, await wishlist.get(isbn).catch(wishFailed));
     if (!(await store.add(book))) return { status: 200, body: { status: 'exists', book: await store.get(book.isbn) } };
+    if (isbn) await wishlist.remove(isbn).catch(wishFailed);
     return { status: 201, body: { status: 'saved', book } };
   }
 
