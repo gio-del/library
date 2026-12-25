@@ -10,6 +10,8 @@ export function amazonSearchUrl(item: { isbn: string; title?: string; authors?: 
   const q = /^\d{13}$/.test(item.isbn) ? item.isbn : [item.title, ...(item.authors || [])].filter(Boolean).join(' ') || item.isbn;
   return `https://www.amazon.it/s?k=${encodeURIComponent(q)}`;
 }
+// Amazon search for one volume of a series that is not in the library.
+export const seriesSearchUrl = (series: string, n: number, author: string) => amazonSearchUrl({ isbn: '', title: `${series} ${n}`, authors: author ? [author] : [] });
 export const bookTitle = (b: Book) => b.title || (hasIsbn(b) ? b.isbn : 'Untitled');
 
 // The genres the server can assign (lib/genres.js); the book page offers them for manual correction.

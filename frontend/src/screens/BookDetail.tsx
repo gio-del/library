@@ -1,8 +1,8 @@
-import { Pencil, Share2, Trash2 } from 'lucide-react';
+import { ExternalLink, Pencil, Search, Share2, Trash2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api, putCover, toJpeg } from '../lib/api';
-import { GENRES, authorsOf, genreLabel, languageLabel, MAX_GENRES, UNCLASSIFIED, bookGenres, bookShareText, bookTitle, hasIsbn, needsRetry, ratingOf, seriesNoOf, seriesSummary, missingInSeries, todayIso } from '../lib/books';
+import { GENRES, authorsOf, genreLabel, languageLabel, MAX_GENRES, UNCLASSIFIED, bookGenres, bookShareText, bookTitle, hasIsbn, needsRetry, ratingOf, seriesNoOf, seriesSummary, missingInSeries, seriesSearchUrl, todayIso } from '../lib/books';
 import { shareText } from '../lib/share';
 import { isbn10Of } from '../lib/isbn';
 import type { Book, Candidate } from '../lib/types';
@@ -247,6 +247,21 @@ export function BookDetail() {
               {missing.length > 0 && <p className="m-0 mt-1 [overflow-wrap:anywhere]">Missing: {missing.join(', ')}</p>}
             </div>
             <button type="button" onClick={() => nav('/libreria', { state: { series: serie.name } })} className="min-h-11 rounded-full bg-lilac-soft px-4 font-medium text-title">View the series</button>
+            {missing.length > 0 && (
+              <div className="flex w-full min-w-0 flex-col gap-3">
+                <Button onClick={() => nav('/desideri', { state: { find: { title: serie.name, author: authorsOf(book)[0] ?? '' } } })}><Search aria-hidden className="size-5" />Find for the wishlist</Button>
+                <div>
+                  <p id="amazon-missing" className="m-0 mb-2 text-sm text-muted">Search on Amazon, by number</p>
+                  <ul aria-labelledby="amazon-missing" className="m-0 flex list-none flex-wrap gap-2 p-0">
+                    {missing.map((n) => (
+                      <li key={n}>
+                        <a href={seriesSearchUrl(serie.name, n, authorsOf(book)[0] ?? '')} target="_blank" rel="noopener noreferrer" aria-label={`No. ${n}: search for ${serie.name} on Amazon (opens in a new tab)`} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-lilac-soft px-4 font-medium text-title"><ExternalLink aria-hidden className="size-4" />No. {n}</a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            )}
           </div>
         )}
         <dl className="m-0 rounded-xl bg-paper p-4 shadow-sm">

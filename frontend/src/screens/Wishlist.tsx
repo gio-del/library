@@ -1,6 +1,6 @@
 import { ExternalLink, Plus, Search, Share2, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { amazonSearchUrl, wishlistText } from '../lib/books';
 import { api, ApiError } from '../lib/api';
 import { shareText } from '../lib/share';
@@ -61,10 +61,23 @@ export function Wishlist() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const search = useSearch();
-  const [searching, setSearching] = useState(false);
-  const [title, setTitle] = useState('');
-  const [author, setAuthor] = useState('');
+  // «Find for the wishlist» on a book page passes the search in the router state, not in the address (that is the share).
+  const loc = useLocation();
+  const nav = useNavigate();
+  const [find] = useState(() => (loc.state as { find?: { title: string; author: string } } | null)?.find);
+  const found = useRef(false);
+  const [searching, setSearching] = useState(!!find);
+  const [title, setTitle] = useState(find?.title ?? '');
+  const [author, setAuthor] = useState(find?.author ?? '');
   const [titleErr, setTitleErr] = useState('');
+
+  useEffect(() => {
+    if (!find || found.current) return;
+    found.current = true;
+    void search.run(find.title, find.author);
+    // consumed: coming back to this page or reloading it does not search again
+    nav(loc.pathname, { replace: true, state: null });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   function submitSearch(e: FormEvent) {
     e.preventDefault();
@@ -149,7 +162,7 @@ export function Wishlist() {
       {searching && (
         <form onSubmit={submitSearch} noValidate className="mb-4 rounded-2xl bg-paper px-3 pb-3 pt-px shadow-sm">
           <Field label="Title" error={titleErr}>
-            <Input autoFocus value={title} onChange={(e) => { setTitle(e.target.value); setTitleErr(''); }} enterKeyHint="search" autoComplete="off" />
+            <Input autoFocus={!find} value={title} onChange={(e) => { setTitle(e.target.value); setTitleErr(''); }} enterKeyHint="search" autoComplete="off" />
           </Field>
           <Field label="Author (optional)">
             <Input value={author} onChange={(e) => setAuthor(e.target.value)} enterKeyHint="search" autoComplete="off" />
