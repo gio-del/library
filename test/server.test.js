@@ -240,7 +240,7 @@ test('rating and read date: validated, saved, clearable', async (t) => {
   assert.ok(!('rating' in cleared.book));
   assert.strictEqual(cleared.book.readAt, '2026-10-29');
   const csv = await (await call('GET', '/api/books/export?format=csv', undefined, sid)).text();
-  assert.match(csv, /Voto,Data di lettura/);
+  assert.match(csv, /Rating,Date read/);
   assert.match(csv, /2026-10-29/);
 });
 
