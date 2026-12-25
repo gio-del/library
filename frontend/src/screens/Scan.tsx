@@ -3,11 +3,12 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import { looksLikeIsbn } from '../lib/isbn';
-import { findOtherEdition, norm } from '../lib/books';
+import { findOtherEdition, locationOf, norm } from '../lib/books';
 import { cn } from '../lib/cn';
 import type { Book, WishItem } from '../lib/types';
 import { useBooks } from '../state/books';
 import { useInventory } from '../state/inventory';
+import { useToast } from '../components/Toast';
 import { useScanner } from '../hooks/useScanner';
 import { Button, Cover, Input, Msg } from '../components/ui';
 import { InventorySummary } from '../components/InventorySummary';
@@ -26,7 +27,8 @@ const buzz = (p: number | number[]) => { if (navigator.vibrate) navigator.vibrat
 
 export function Scan() {
   const nav = useNavigate();
-  const { books, loaded, load, upsert, remove } = useBooks();
+  const { books, loaded, load, upsert, remove, bulk } = useBooks();
+  const { toast } = useToast();
   const booksRef = useRef(books);
   booksRef.current = books;
   const [loadError, setLoadError] = useState('');
@@ -44,7 +46,7 @@ export function Scan() {
   const [added, setAdded] = useState<Book[]>([]);
   const [count, setCount] = useState(0);
   const handled = useRef(new Set<string>());
-  const [{ on: inventory, seen }, setInventory] = useInventory();
+  const [{ on: inventory, seen, location }, setInventory] = useInventory();
   const inventoryRef = useRef(inventory);
   inventoryRef.current = inventory;
   const [addingInv, setAddingInv] = useState<string | null>(null);
@@ -142,6 +144,31 @@ export function Scan() {
     setAddingInv(null);
   }
 
+  // Inventory: the only write of a location check, and only on tap.
+  const movingRef = useRef(false);
+  const [moving, setMoving] = useState(false);
+  async function moveHere(isbns: string[]) {
+    if (movingRef.current || !location || !isbns.length) return;
+    movingRef.current = true;
+    setMoving(true);
+    try {
+      const r = await bulk(isbns, 'setLocation', location);
+      const word = `${r.done} ${r.done === 1 ? 'book' : 'books'}`;
+      toast(r.failed ? `Moved ${word} to ${location}, ${r.failed} not found.` : `Moved ${word} to ${location}.`, r.failed > 0);
+      // A book deleted elsewhere is still listed here: read the library again.
+      if (r.failed) await load();
+    } catch (e) { toast(`Not moved. ${(e as Error).message}`, true); }
+    movingRef.current = false;
+    setMoving(false);
+  }
+
+  // A typed name that matches an existing location keeps the existing spelling.
+  function pickLocation(name: string) {
+    const clean = name.trim().replace(/\s+/g, ' ');
+    const known = books.map(locationOf).find((l) => l && norm(l) === norm(clean));
+    setInventory((v) => ({ ...v, location: known ?? clean }));
+  }
+
   async function undo(b: Book) {
     try {
       await api('DELETE', `/api/books/${encodeURIComponent(b.isbn)}`);
@@ -213,7 +240,7 @@ export function Scan() {
       </label>
       {/* without the library every seen book would look unknown */}
       {inventory && (loaded
-        ? <InventorySummary books={books} seen={seen} adding={addingInv} onAdd={(i) => void addInventory(i)} onStartOver={() => setInventory((v) => ({ ...v, seen: [] }))} />
+        ? <InventorySummary books={books} seen={seen} location={location} onLocation={pickLocation} moving={moving} onMove={(l) => void moveHere(l)} adding={addingInv} onAdd={(i) => void addInventory(i)} onStartOver={() => setInventory((v) => ({ ...v, seen: [] }))} />
         : <Msg text={loadError || 'Loading your library…'} error={Boolean(loadError)} />)}
       {continuous && count > 0 && <p aria-live="polite" className="m-0 font-semibold">{count} added</p>}
       {continuous && added.length > 0 && (

@@ -1,18 +1,19 @@
 import { useState } from 'react';
 
-// Inventory session (mode on/off and the ISBNs seen): it survives changing screen and reloading,
+// Inventory session (mode on/off, the location being checked and the ISBNs seen): it survives changing screen and reloading,
 // until «Start over» or sign out. Only in this browser tab, never on the server.
-export interface Inventory { on: boolean; seen: string[] }
+// location '' means the whole library.
+export interface Inventory { on: boolean; seen: string[]; location: string }
 
 const KEY = 'library.inventory';
-const empty: Inventory = { on: false, seen: [] };
+const empty: Inventory = { on: false, seen: [], location: '' };
 let memory: Inventory | null = null; // used only when sessionStorage refuses
 
 function read(): Inventory {
   if (memory) return memory;
   try {
     const v = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as Partial<Inventory> | null;
-    if (v && Array.isArray(v.seen)) return { on: v.on === true, seen: v.seen.filter((i) => typeof i === 'string') };
+    if (v && Array.isArray(v.seen)) return { on: v.on === true, seen: v.seen.filter((i) => typeof i === 'string'), location: typeof v.location === 'string' ? v.location : '' };
   } catch { /* unreadable: start empty */ }
   return empty;
 }
