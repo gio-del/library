@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { cn } from '../lib/cn';
 
-export interface ToastAction { label: string; onClick(): void }
+// ms: how long the notice stays, when the default for actions is too short.
+export interface ToastAction { label: string; onClick(): void; ms?: number }
 interface ToastValue { toast(text: string, error?: boolean, action?: ToastAction): void }
 const Ctx = createContext<ToastValue>({ toast: () => {} });
 
@@ -12,7 +13,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const toast = useCallback((text: string, error = false, action?: ToastAction) => {
     clearTimeout(timer.current);
     setT({ text, error, action });
-    timer.current = setTimeout(() => setT(null), action ? 8000 : error || text.length > 80 ? 6000 : 3500);
+    timer.current = setTimeout(() => setT(null), action ? action.ms ?? 8000 : error || text.length > 80 ? 6000 : 3500);
   }, []);
   useEffect(() => () => clearTimeout(timer.current), []);
   const value = useMemo(() => ({ toast }), [toast]);
