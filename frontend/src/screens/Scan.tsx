@@ -7,6 +7,7 @@ import { findOtherEdition, norm } from '../lib/books';
 import { cn } from '../lib/cn';
 import type { Book, WishItem } from '../lib/types';
 import { useBooks } from '../state/books';
+import { useInventory } from '../state/inventory';
 import { useScanner } from '../hooks/useScanner';
 import { Button, Cover, Input, Msg } from '../components/ui';
 import { InventorySummary } from '../components/InventorySummary';
@@ -28,7 +29,8 @@ export function Scan() {
   const { books, loaded, load, upsert, remove } = useBooks();
   const booksRef = useRef(books);
   booksRef.current = books;
-  useEffect(() => { if (!loaded) void load().catch(() => {}); }, [loaded, load]);
+  const [loadError, setLoadError] = useState('');
+  useEffect(() => { if (!loaded) void load().catch((e) => setLoadError((e as Error).message)); }, [loaded, load]);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState(false);
   const [verdict, setVerdict] = useState<Verdict | null>(null);
@@ -42,10 +44,9 @@ export function Scan() {
   const [added, setAdded] = useState<Book[]>([]);
   const [count, setCount] = useState(0);
   const handled = useRef(new Set<string>());
-  const [inventory, setInventory] = useState(false);
-  const inventoryRef = useRef(false);
+  const [{ on: inventory, seen }, setInventory] = useInventory();
+  const inventoryRef = useRef(inventory);
   inventoryRef.current = inventory;
-  const [seen, setSeen] = useState<string[]>([]);
   const [addingInv, setAddingInv] = useState<string | null>(null);
   const say = (t: string, e = false) => { setMsg(t); setErr(e); };
 
@@ -126,7 +127,7 @@ export function Scan() {
   // Inventory: the read ISBN is marked as seen only here, without writing to the server.
   function markSeen(raw: string) {
     const isbn = raw.replace(/[\s-]/g, '');
-    setSeen((l) => (l.includes(isbn) ? l : [...l, isbn]));
+    setInventory((v) => (v.seen.includes(isbn) ? v : { ...v, seen: [...v.seen, isbn] }));
     buzz(60);
   }
 
@@ -202,15 +203,18 @@ export function Scan() {
       </div>
       <label className="flex min-h-11 items-center gap-3">
         <input type="checkbox" role="switch" checked={continuous} className="size-6 accent-title"
-          onChange={(e) => { setContinuous(e.target.checked); if (e.target.checked) setInventory(false); handled.current.clear(); setVerdict(null); setResults([]); say(''); }} />
+          onChange={(e) => { setContinuous(e.target.checked); if (e.target.checked) setInventory((v) => ({ ...v, on: false })); handled.current.clear(); setVerdict(null); setResults([]); say(''); }} />
         Continuous scan
       </label>
       <label className="flex min-h-11 items-center gap-3">
         <input type="checkbox" role="switch" checked={inventory} className="size-6 accent-title"
-          onChange={(e) => { setInventory(e.target.checked); if (e.target.checked) { setContinuous(false); setSeen([]); } setVerdict(null); setResults([]); say(''); }} />
+          onChange={(e) => { const on = e.target.checked; setInventory((v) => ({ ...v, on })); if (on) setContinuous(false); setVerdict(null); setResults([]); say(''); }} />
         Inventory
       </label>
-      {inventory && <InventorySummary books={books} seen={seen} adding={addingInv} onAdd={(i) => void addInventory(i)} />}
+      {/* without the library every seen book would look unknown */}
+      {inventory && (loaded
+        ? <InventorySummary books={books} seen={seen} adding={addingInv} onAdd={(i) => void addInventory(i)} onStartOver={() => setInventory((v) => ({ ...v, seen: [] }))} />
+        : <Msg text={loadError || 'Loading your library…'} error={Boolean(loadError)} />)}
       {continuous && count > 0 && <p aria-live="polite" className="m-0 font-semibold">{count} added</p>}
       {continuous && added.length > 0 && (
         <ul className="m-0 flex list-none flex-col gap-2 p-0">

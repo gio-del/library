@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, setUnauthorizedHandler } from '../lib/api';
+import { clearInventory } from './inventory';
 
 type Status = 'loading' | 'in' | 'out';
 interface AuthValue {
@@ -28,6 +29,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
   const logout = useCallback(async () => {
     await api('POST', '/api/logout').catch(() => {});
+    clearInventory();
     setStatus('out');
   }, []);
 

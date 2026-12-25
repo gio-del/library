@@ -1,19 +1,23 @@
-import { CircleCheck, CircleHelp, CircleX } from 'lucide-react';
+import { CircleCheck, CircleHelp, CircleX, RotateCcw } from 'lucide-react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { Book } from '../lib/types';
 import { Button } from './ui';
+import { Confirm } from './Confirm';
 
 interface Props {
   books: Book[];
   seen: string[];
   adding: string | null;
   onAdd: (isbn: string) => void;
+  onStartOver: () => void;
 }
 
 const label = (b: Book) => [b.title || b.isbn, (b.authors || []).join(', ')].filter(Boolean).join(' — ');
 
 // Inventory summary: computed from the library and the ISBNs seen in this session.
-export function InventorySummary({ books, seen, adding, onAdd }: Props) {
+export function InventorySummary({ books, seen, adding, onAdd, onStartOver }: Props) {
+  const [ask, setAsk] = useState(false);
   const seenSet = new Set(seen);
   const owned = new Set(books.map((b) => b.isbn));
   const found = books.filter((b) => seenSet.has(b.isbn));
@@ -21,7 +25,13 @@ export function InventorySummary({ books, seen, adding, onAdd }: Props) {
   const unknown = seen.filter((i) => !owned.has(i));
   return (
     <div className="flex flex-col gap-3" aria-live="polite">
-      <h2 className="m-0 text-xl font-bold">Seen {found.length} of {books.length}</h2>
+      <div className="flex items-center gap-2">
+        <h2 className="m-0 min-w-0 flex-1 text-xl font-bold">Seen {found.length} of {books.length}</h2>
+        <Button variant="ghost" className="shrink-0" disabled={seen.length === 0} onClick={() => setAsk(true)}><RotateCcw aria-hidden className="size-5" />Start over</Button>
+      </div>
+      <Confirm open={ask} onOpenChange={setAsk} title="Start over?" action="Start over" onConfirm={onStartOver} danger>
+        The list of scanned books will be emptied. Your library does not change.
+      </Confirm>
       {unknown.length > 0 && (
         <section aria-label="Not in library" className="flex flex-col gap-2">
           <h3 className="m-0 flex items-center gap-2 text-lg font-semibold"><CircleHelp aria-hidden className="size-5" />Not in library</h3>
