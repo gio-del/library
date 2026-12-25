@@ -29,6 +29,7 @@ function saveOrder(o: SortOrder) { try { localStorage.setItem(ORDER_KEY, o); } c
 
 const MIN_RAIL = 12;
 const LONG_PRESS_MS = 500;
+const UNDO_MS = 60_000; // as long as the server can restore a deletion
 
 export function Library() {
   const { books, loaded, load, bulk, upsertMany } = useBooks();
@@ -54,6 +55,8 @@ export function Library() {
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [genreOpen, setGenreOpen] = useState(false);
   const [newGenre, setNewGenre] = useState('');
+  const [locationOpen, setLocationOpen] = useState(false);
+  const [newLocation, setNewLocation] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
   const press = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null);
@@ -106,7 +109,7 @@ export function Library() {
       const word = (n: number) => `${n} ${n === 1 ? 'book' : 'books'}`;
       const rest = r.failed + r.unchanged;
       if (action === 'delete' && r.done) {
-        toast(`Deleted ${word(r.done)}.`, false, { label: 'Undo', onClick: () => { void api<{ books: Book[] }>('POST', '/api/books/restore').then((x) => { upsertMany(x.books); toast(`Restored ${word(x.books.length)}.`); }, (e: Error) => toast(e.message, true)); } });
+        toast(`Deleted ${word(r.done)}.`, false, { label: 'Undo', ms: UNDO_MS, onClick: () => { void api<{ books: Book[] }>('POST', '/api/books/restore').then((x) => { upsertMany(x.books); toast(`Restored ${word(x.books.length)}.`); }, (e: Error) => toast(e.message, true)); } });
       } else
       toast(rest ? `Updated ${word(r.done)}, ${rest} not updated.` : `Updated ${word(r.done)}.`, rest > 0);
       stopSelecting();
@@ -175,7 +178,7 @@ export function Library() {
 
       {status && <Msg text={status} error={!!err} />}
       <p aria-live="polite" className="sr-only">{loaded && shown.length ? `${shown.length} ${shown.length === 1 ? 'book' : 'books'}` : ''}</p>
-      <ul className={cn('m-0 grid list-none grid-cols-2 gap-3 p-0 pt-2 sm:grid-cols-3', selecting && 'pb-44')}>
+      <ul className={cn('m-0 grid list-none grid-cols-2 gap-3 p-0 pt-2 sm:grid-cols-3', selecting && 'pb-60')}>
         {shown.map((b) => (
           <li key={b.isbn} id={`libro-${b.isbn}`}>
             {selecting ? (
@@ -211,12 +214,13 @@ export function Library() {
             <Button disabled={!selected.length || busy} onClick={() => void run('read')}>Mark as read</Button>
             <Button disabled={!selected.length || busy} onClick={() => void run('unread')}>Mark as unread</Button>
             <Button variant="ghost" disabled={!selected.length || busy} onClick={() => setGenreOpen(true)}>Add genre</Button>
-            <Button variant="danger" disabled={!selected.length || busy} onClick={() => setConfirmDelete(true)}>Delete</Button>
+            <Button variant="ghost" disabled={!selected.length || busy} onClick={() => setLocationOpen(true)}>Set location</Button>
+            <Button variant="danger" className="col-span-2" disabled={!selected.length || busy} onClick={() => setConfirmDelete(true)}>Delete</Button>
           </div>
         </div>
       )}
       <Confirm open={confirmDelete} onOpenChange={setConfirmDelete} title="Delete the books?" action="Delete" danger onConfirm={() => void run('delete')}>
-        {selected.length === 1 ? '1 book will be deleted from the library.' : `${selected.length} books will be deleted from the library.`} This cannot be undone.
+        {selected.length === 1 ? '1 book will be deleted from the library.' : `${selected.length} books will be deleted from the library.`} You can undo this for 60 seconds.
       </Confirm>
       <Sheet open={genreOpen} onOpenChange={setGenreOpen} title="Add genre">
         <div role="group" aria-label="Genre to add" className="flex flex-col gap-2">
@@ -228,6 +232,18 @@ export function Library() {
           <Input aria-label="New genre" placeholder="New genre" maxLength={40} value={newGenre} onChange={(e) => setNewGenre(e.target.value)} />
           <Button type="submit" disabled={!newGenre.trim()}>Add</Button>
         </form>
+      </Sheet>
+      <Sheet open={locationOpen} onOpenChange={setLocationOpen} title="Set location">
+        <div role="group" aria-label="Location to set" className="flex flex-col gap-2">
+          {locationCounts(books, 'all', '').map(([l]) => (
+            <button key={l} type="button" onClick={() => { setLocationOpen(false); void run('setLocation', l); }} className="flex min-h-12 items-center rounded-xl bg-lilac-soft px-4 text-left font-medium text-title [overflow-wrap:anywhere]">{l}</button>
+          ))}
+        </div>
+        <form className="mt-4 flex gap-2" onSubmit={(e) => { e.preventDefault(); const l = newLocation.trim(); if (!l) return; setNewLocation(''); setLocationOpen(false); void run('setLocation', l); }}>
+          <Input aria-label="New location" placeholder="New location" maxLength={80} value={newLocation} onChange={(e) => setNewLocation(e.target.value)} />
+          <Button type="submit" disabled={!newLocation.trim()}>Set</Button>
+        </form>
+        <Button variant="ghost" className="mt-2 w-full" onClick={() => { setLocationOpen(false); void run('setLocation', ''); }}>Remove location</Button>
       </Sheet>
       {groups.length > 1 && shown.length >= MIN_RAIL && <LetterRail groups={groups} letters={order !== 'recent'} onJump={jump} />}
       <Sheet open={open} onOpenChange={setOpen} title="Filters">

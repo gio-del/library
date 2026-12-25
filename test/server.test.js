@@ -679,6 +679,29 @@ test('POST /api/books/bulk: mark read, genre, delete; invalid input', async (t) 
   assert.deepStrictEqual(await (await call('GET', '/api/books', undefined, c)).json(), []);
 });
 
+test('POST /api/books/bulk setLocation: sets, counts unchanged, removes, keeps .bak, refuses long text', async (t) => {
+  const { call, login, dataDir } = await start(t);
+  const c = await login();
+  const A = '9780306406157', B = '9780306406164';
+  const file = path.join(dataDir, 'books.json');
+  const original = JSON.stringify([{ isbn: A, title: 'A', authors: [] }, { isbn: B, title: 'B', authors: [], location: 'Hall' }]);
+  fs.writeFileSync(file, original);
+  const set = (value) => call('POST', '/api/books/bulk', { isbns: [A, B], action: 'setLocation', value }, c);
+  for (const bad of ['x'.repeat(81), 5, undefined]) assert.strictEqual((await set(bad)).status, 400);
+  assert.strictEqual(fs.readFileSync(file, 'utf8'), original);
+  let r = await (await set('  Hall ')).json();
+  assert.deepStrictEqual([r.done, r.unchanged, r.failed], [1, 1, 0]);
+  assert.strictEqual(fs.readFileSync(`${file}.bak`, 'utf8'), original);
+  const places = async () => (await (await call('GET', '/api/books', undefined, c)).json()).map((b) => b.location);
+  assert.deepStrictEqual(await places(), ['Hall', 'Hall']);
+  r = await (await set('x'.repeat(80))).json();
+  assert.strictEqual(r.done, 2);
+  for (const empty of ['', null]) await set(empty);
+  assert.ok((await (await call('GET', '/api/books', undefined, c)).json()).every((b) => !('location' in b)));
+  r = await (await set('')).json();
+  assert.deepStrictEqual([r.done, r.unchanged], [0, 2]);
+});
+
 test('POST /api/books/restore: restores the last deletion with its cover, expires, does not overwrite', async (t) => {
   const { call, login, dataDir } = await start(t);
   const c = await login();

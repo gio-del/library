@@ -446,11 +446,17 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
     if (req.method === 'POST' && p === '/api/books/bulk') {
       const b = await readJson(req, MAX_BULK_BODY);
       if (!Array.isArray(b.isbns) || !b.isbns.length || b.isbns.length > 1000 || b.isbns.some((k) => typeof k !== 'string' || !keyRe('').test(k))) return send(res, 400, { error: 'Invalid books' });
-      if (!['read', 'unread', 'addGenre', 'delete'].includes(b.action)) return send(res, 400, { error: 'Invalid action' });
+      if (!['read', 'unread', 'addGenre', 'setLocation', 'delete'].includes(b.action)) return send(res, 400, { error: 'Invalid action' });
       let genre = '';
       if (b.action === 'addGenre') {
         genre = typeof b.value === 'string' ? b.value.trim().slice(0, 40) : '';
         if (!genre || genre === 'Altro' || genre === 'Senza genere') return send(res, 400, { error: 'Invalid genre' });
+      }
+      let location = '';
+      if (b.action === 'setLocation') {
+        const f = cleanFields({ location: b.value }); // null or '' removes it; a missing value is refused
+        if (f.error) return send(res, 400, { error: f.error });
+        location = f.fields.location;
       }
       const today = new Date(now()).toISOString().slice(0, 10);
       const change = {
@@ -459,6 +465,12 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
         addGenre: (x) => {
           const g = Array.isArray(x.genres) ? x.genres : [];
           return g.includes(genre) || g.length >= MAX_GENRES ? undefined : { ...x, genres: [...g, genre], genresManual: true };
+        },
+        setLocation: (x) => {
+          if ((x.location || '') === location) return undefined;
+          const next = { ...x, location };
+          if (!location) delete next.location;
+          return next;
         },
         delete: () => null,
       }[b.action];

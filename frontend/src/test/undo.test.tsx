@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { App } from '../App';
@@ -54,6 +54,24 @@ describe('Undo delete', () => {
     expect(calls.filter((c) => c === 'POST /api/books/restore')).toHaveLength(1);
     expect(await screen.findByRole('link', { name: /Narnia/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+  });
+
+  it('multiple selection: «Undo» stays for the 60 seconds the server allows', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      server();
+      open('/libreria');
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      await user.click(await screen.findByRole('button', { name: 'Select' }));
+      await user.click(screen.getByRole('button', { name: 'Select all shown' }));
+      await user.click(screen.getByRole('button', { name: 'Delete' }));
+      await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete' }));
+      await screen.findByRole('button', { name: 'Undo' });
+      await act(() => vi.advanceTimersByTimeAsync(50_000));
+      expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument();
+      await act(() => vi.advanceTimersByTimeAsync(11_000));
+      expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    } finally { vi.useRealTimers(); }
   });
 
   it('late restore: shows the server error', async () => {

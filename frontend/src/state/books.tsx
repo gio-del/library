@@ -13,7 +13,7 @@ interface BooksValue {
   bulk(isbns: string[], action: BulkAction, value?: string): Promise<BulkResult>;
 }
 
-export type BulkAction = 'read' | 'unread' | 'addGenre' | 'delete';
+export type BulkAction = 'read' | 'unread' | 'addGenre' | 'setLocation' | 'delete';
 // done: books changed; unchanged: already as requested (or no room for another genre); failed: no longer present.
 export interface BulkResult { done: number; failed: number; unchanged: number }
 

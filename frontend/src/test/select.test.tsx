@@ -8,7 +8,7 @@ import type { Book } from '../lib/types';
 const BOOKS: Book[] = [
   { isbn: '9780306406157', title: 'Mansfield Park', authors: ['Jane Austen'], genres: ['Narrativa'], cover: 'a.jpg' },
   { isbn: '9780306406164', title: 'Narnia', authors: ['C. S. Lewis'], genres: ['Narrativa'], cover: 'b.jpg', read: true },
-  { isbn: '9780306406171', title: 'Emma', authors: ['Jane Austen'], genres: ['Classici'], cover: 'c.jpg' },
+  { isbn: '9780306406171', title: 'Emma', authors: ['Jane Austen'], genres: ['Classici'], cover: 'c.jpg', location: 'Study' },
 ];
 
 function server(bulk: unknown = { done: 2, failed: 0, unchanged: 0, books: [], removed: [] }, status = 200) {
@@ -73,6 +73,41 @@ describe('multiple selection', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(bodies[1]).toEqual({ isbns: ['9780306406164'], action: 'delete' }));
+  });
+
+  it('set location: existing one, a new one, or none; repeated taps send one request each', async () => {
+    const bodies = server();
+    open();
+    const pick = async () => {
+      await userEvent.click(await screen.findByRole('button', { name: 'Select' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Select Narnia' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Set location' }));
+      return screen.findByRole('dialog', { name: 'Set location' });
+    };
+    let sheet = await pick();
+    expect(within(sheet).getByRole('button', { name: 'Set' })).toBeDisabled();
+    await userEvent.dblClick(within(sheet).getByRole('button', { name: 'Study' }));
+    await waitFor(() => expect(bodies).toEqual([{ isbns: ['9780306406164'], action: 'setLocation', value: 'Study' }]));
+    sheet = await pick();
+    const input = within(sheet).getByRole('textbox', { name: 'New location' });
+    expect(input).toHaveAttribute('maxlength', '80');
+    await userEvent.type(input, '  Hall, shelf 2 {Enter}');
+    await waitFor(() => expect(bodies[1]).toEqual({ isbns: ['9780306406164'], action: 'setLocation', value: 'Hall, shelf 2' }));
+    sheet = await pick();
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Remove location' }));
+    await waitFor(() => expect(bodies[2]).toEqual({ isbns: ['9780306406164'], action: 'setLocation', value: '' }));
+    expect(bodies).toHaveLength(3);
+  });
+
+  it('the delete confirmation says how long it can be undone', async () => {
+    server();
+    open();
+    await userEvent.click(await screen.findByRole('button', { name: 'Select' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Select Narnia' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent('You can undo this for 60 seconds.');
+    expect(dialog).not.toHaveTextContent('cannot be undone');
   });
 
   it('if the request fails it says how many books were not updated', async () => {
