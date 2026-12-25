@@ -96,7 +96,7 @@ export function InventorySummary({ books, seen, location, onLocation, moving, on
                   {label(b)}
                   <span className="flex items-center gap-1 text-sm text-muted"><MapPin aria-hidden className="size-4 shrink-0" /><span className="min-w-0">{locationOf(b) || 'No location'}</span></span>
                 </span>
-                <Button variant="soft" className="shrink-0" aria-label={`Move here: ${b.title || b.isbn}`} disabled={moving} onClick={() => onMove([b.isbn])}>Move here</Button>
+                <Button variant="ghost" className="shrink-0" aria-label={`Move here: ${b.title || b.isbn}`} disabled={moving} onClick={() => onMove([b.isbn])}>Move here</Button>
               </li>
             ))}
           </ul>
