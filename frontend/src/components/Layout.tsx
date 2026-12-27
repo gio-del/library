@@ -10,6 +10,7 @@ import { useBooks } from '../state/books';
 import { useLock } from '../hooks/useLock';
 import { useCompleteMissing } from '../hooks/useCompleteMissing';
 import { CompleteSheet } from './CompleteSheet';
+import { CoversSheet, downloadFile, coversUrl, type CoversInfo } from './CoversSheet';
 import { Ornament } from './Ornament';
 import { Confirm } from './Confirm';
 import { useToast } from './Toast';
@@ -54,6 +55,22 @@ export function TopBar({ onNotesRestored }: { onNotesRestored(): void }) {
   const [completeOpen, setCompleteOpen] = useState(false);
   const missing = complete.pending;
   const fileInput = useRef<HTMLInputElement>(null);
+  const [covers, setCovers] = useState<CoversInfo | null>(null);
+
+  // one file and nothing to report: download it at once; otherwise the sheet lists files and problems
+  async function exportCovers() {
+    await lock('manage', async () => {
+      toast('Preparing the covers…');
+      try {
+        const r = await api<CoversInfo>('GET', '/api/books/export?format=covers&info');
+        const total = r.parts.reduce((a, n) => a + n, 0);
+        if (r.parts.length > 1 || r.unreadable.length) { setCovers(r); return; }
+        if (!total) { toast('No covers to export: only covers you added yourself are saved'); return; }
+        downloadFile(coversUrl(1));
+        toast(`Downloading ${total} ${total === 1 ? 'cover' : 'covers'} in 1 file`);
+      } catch (e) { toast((e as Error).message, true); }
+    });
+  }
 
   async function importFile(file: File | undefined) {
     if (!file) return;
@@ -112,7 +129,7 @@ export function TopBar({ onNotesRestored }: { onNotesRestored(): void }) {
             <DropdownMenu.Item className={item} disabled={missing === 0} onSelect={() => setCompleteOpen(true)}><RefreshCw aria-hidden className="size-5 text-title" />Complete missing data<span className={missing > 0 ? 'ml-auto rounded-full bg-gold px-2 text-xs font-semibold text-title' : 'ml-auto text-xs text-muted'}>{missing > 0 ? missing : 'no incomplete books'}</span></DropdownMenu.Item>
             <DropdownMenu.Item className={item} asChild><a href="/api/books/export?format=json" download><Download aria-hidden className="size-5 text-title" />Export (JSON)</a></DropdownMenu.Item>
             <DropdownMenu.Item className={item} asChild><a href="/api/books/export?format=csv" download><Download aria-hidden className="size-5 text-title" />Export (CSV)</a></DropdownMenu.Item>
-            <DropdownMenu.Item className={item} asChild><a href="/api/books/export?format=covers" download><Download aria-hidden className="size-5 text-title" />Export covers</a></DropdownMenu.Item>
+            <DropdownMenu.Item className={item} onSelect={() => void exportCovers()}><Download aria-hidden className="size-5 text-title" />Export covers</DropdownMenu.Item>
             <DropdownMenu.Item className={item} onSelect={() => fileInput.current?.click()}><Upload aria-hidden className="size-5 text-title" />Import</DropdownMenu.Item>
             <DropdownMenu.Separator className="my-1.5 h-px bg-lilac/60" />
             <DropdownMenu.Item className={item} onSelect={() => void logout()}><LogOut aria-hidden className="size-5 text-title" />Sign out</DropdownMenu.Item>
@@ -123,6 +140,7 @@ export function TopBar({ onNotesRestored }: { onNotesRestored(): void }) {
       <Confirm open={ask === 'classify'} onOpenChange={(o) => !o && setAsk(null)} title="Re-read genres?" action="Re-read genres" onConfirm={() => void run()}>
         I look up the genre of every book again. The ones you corrected by hand are not touched.
       </Confirm>
+      <CoversSheet info={covers} onClose={() => setCovers(null)} />
       <CompleteSheet open={completeOpen} onOpenChange={setCompleteOpen} c={complete} />
     </header>
   );

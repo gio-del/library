@@ -358,8 +358,18 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
       const format = url.searchParams.get('format');
       if (format === 'covers') {
         const day = new Date(now()).toISOString().slice(0, 10);
-        const out = await exportCovers(await store.list(), (b) => fsp.readFile(path.join(coversDir, `${b.isbn}.jpg`)), MAX_IMPORT - 64 * 1024);
-        return send(res, 200, JSON.stringify(out) + '\n', { 'content-disposition': `attachment; filename="covers-${day}.json"`, 'content-type': 'application/json; charset=utf-8' });
+        const info = url.searchParams.has('info');
+        const asked = url.searchParams.get('part');
+        const part = asked === null ? 1 : Number(asked);
+        const out = await exportCovers(await store.list(), (b) => fsp.readFile(path.join(coversDir, `${b.isbn}.jpg`)), { maxBytes: MAX_IMPORT - 64 * 1024, maxImage: MAX_COVER_UPLOAD, part: info ? 0 : part });
+        if (info) return send(res, 200, { parts: out.counts, unreadable: out.unreadable });
+        // with no covers there is still one (empty) file
+        const parts = out.counts.length || 1;
+        // never hand out the first part as if it were the whole backup
+        if (asked === null && parts > 1) return send(res, 400, { error: `The covers are in ${parts} files: ask for each part` });
+        if (!Number.isInteger(part) || part < 1 || part > parts) return send(res, 400, { error: 'Invalid part' });
+        const name = parts > 1 ? `covers-${day}-${part}of${parts}` : `covers-${day}`;
+        return send(res, 200, JSON.stringify({ covers: out.covers }) + '\n', { 'content-disposition': `attachment; filename="${name}.json"`, 'content-type': 'application/json; charset=utf-8' });
       }
       if (format !== 'json' && format !== 'csv') return send(res, 400, { error: 'Invalid format' });
       const all = await store.list();
