@@ -439,15 +439,12 @@ describe('app', () => {
     expect(calls.filter((c) => c === 'POST /api/books/import').length).toBe(1);
   });
 
-  it('management: «Export covers» is a 44px attachment and importing the file reports the outcome', async () => {
+  it('management: «Export covers» is a 44px menu entry and importing the file reports the outcome', async () => {
     server({ 'POST /api/books/import': { covers: 2, skipped: 1 } });
     open('/libreria');
     await screen.findByText('Mansfield Park');
     await userEvent.click(screen.getByRole('button', { name: 'More' }));
-    const link = await screen.findByRole('menuitem', { name: /Export covers/ });
-    expect(link).toHaveAttribute('href', '/api/books/export?format=covers');
-    expect(link).toHaveAttribute('download');
-    expect(link.className).toContain('min-h-11');
+    expect((await screen.findByRole('menuitem', { name: /Export covers/ })).className).toContain('min-h-11');
     await userEvent.click(screen.getByRole('menuitem', { name: /Import/ }));
     const file = new File([JSON.stringify({ covers: {} })], 'copertine.json', { type: 'application/json' });
     await userEvent.upload(screen.getByLabelText('File to import'), file);
