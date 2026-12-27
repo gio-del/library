@@ -866,3 +866,43 @@ test('wishlist from an Amazon link: adds, reports the duplicate, rejects others,
   assert.strictEqual((await r.json()).item.isbn, '9780306406157');
   assert.strictEqual((await (await call('POST', '/api/wishlist/amazon', { text: 'amazon.it/dp/0306406152' }, c)).json()).status, 'exists');
 });
+
+test('covers export over the import limit: several files, all importable in any order, unreadable ones reported', async (t) => {
+  const A = await start(t);
+  const ca = await A.login();
+  const put = (isbn, body) => fetch(`${A.base}/api/books/${isbn}/cover`, { method: 'PUT', headers: { cookie: ca, 'content-type': 'image/jpeg' }, body });
+  const images = new Map();
+  for (let i = 0; i < 9; i++) {
+    const man = await (await A.call('POST', '/api/books', { manual: true, title: `Book ${i}`, authors: ['Me'] }, ca)).json();
+    const { isbn } = man.book || man;
+    const img = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(1.2 * 1024 * 1024, i)]);
+    assert.strictEqual((await put(isbn, img)).status, 200);
+    images.set(isbn, img);
+  }
+  const lost = [...images.keys()][4];
+  fs.rmSync(path.join(A.dataDir, 'covers', `${lost}.jpg`));
+  images.delete(lost);
+  const get = (q) => A.call('GET', `/api/books/export?format=covers${q}`, undefined, ca);
+  const info = await (await get('&info')).json();
+  assert.ok(info.parts.length > 1);
+  assert.strictEqual(info.parts.reduce((a, n) => a + n, 0), 8);
+  assert.deepStrictEqual(info.unreadable, ['Book 4']);
+  // without a part number the first file must not pass for the whole backup
+  for (const q of ['', '&part=0', '&part=x', `&part=${info.parts.length + 1}`]) assert.strictEqual((await get(q)).status, 400, q);
+  const files = [];
+  for (let i = 1; i <= info.parts.length; i++) {
+    const res = await get(`&part=${i}`);
+    assert.match(res.headers.get('content-disposition'), new RegExp(`covers-\\d{4}-\\d\\d-\\d\\d-${i}of${info.parts.length}\\.json`));
+    const text = await res.text();
+    assert.ok(Buffer.byteLength(text) < 5 * 1024 * 1024);
+    files.push(JSON.parse(text));
+    assert.strictEqual(Object.keys(files.at(-1).covers).length, info.parts[i - 1]);
+  }
+  assert.deepStrictEqual(files.flatMap((f) => Object.keys(f.covers)).sort(), [...images.keys()].sort());
+  const backup = await (await A.call('GET', '/api/books/export?format=json', undefined, ca)).json();
+  const B = await start(t);
+  const cb = await B.login();
+  await B.call('POST', '/api/books/import', backup, cb);
+  for (const f of files.reverse()) assert.strictEqual((await B.call('POST', '/api/books/import', f, cb)).status, 200);
+  for (const [isbn, img] of images) assert.ok(fs.readFileSync(path.join(B.dataDir, 'covers', `${isbn}.jpg`)).equals(img));
+});
