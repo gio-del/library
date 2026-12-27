@@ -11,6 +11,7 @@ import { Scan } from './screens/Scan';
 import { ManualForm } from './screens/ManualForm';
 import { Notes } from './screens/Notes';
 import { Stats } from './screens/Stats';
+import { Series } from './screens/Series';
 import { Wishlist } from './screens/Wishlist';
 
 export function App() {
@@ -29,6 +30,7 @@ export function App() {
           </Route>
           <Route path="/scansiona/manuale" element={<ManualForm />} />
           <Route path="/statistiche" element={<Stats />} />
+          <Route path="/serie" element={<Series />} />
           <Route path="/desideri" element={<Wishlist />} />
           <Route path="/libro/:isbn" element={<BookDetail />} />
           <Route path="*" element={<Navigate to="/libreria" replace />} />
