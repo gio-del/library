@@ -54,7 +54,7 @@ test('books.json.bak: copy at every save, mode 0600', async () => {
   const bak = path.join(dir, 'books.json.bak');
   assert.deepStrictEqual(JSON.parse(fs.readFileSync(bak, 'utf8')), [{ isbn: '1' }]);
   assert.strictEqual(fs.statSync(bak).mode & 0o777, 0o600);
-  await s.replace({ isbn: '2', x: 1 });
+  await s.update('2', (b) => ({ ...b, x: 1 }));
   assert.deepStrictEqual(JSON.parse(fs.readFileSync(bak, 'utf8')), [{ isbn: '1' }, { isbn: '2' }]);
   await s.remove('1');
   assert.strictEqual(JSON.parse(fs.readFileSync(bak, 'utf8')).length, 2);
@@ -150,4 +150,18 @@ test('bulk: a single write, delete, rollback if the save fails', async () => {
   fs.writeFileSync(path.join(dir, 'x'), '');
   await assert.rejects(s.bulk(['3'], () => null));
   assert.strictEqual((await s.list()).length, 2);
+});
+
+test('addMissing: adds only the missing ISBNs in one write; update without a change writes nothing', async () => {
+  const dir = tmp();
+  const s = createStore(dir);
+  await s.add({ isbn: '1' });
+  await s.add({ isbn: '2' });
+  const file = path.join(dir, 'books.json');
+  const before = fs.readFileSync(file, 'utf8');
+  const r = await s.addMissing([{ isbn: '1', x: 1 }, { isbn: '3' }, { isbn: '3' }, { isbn: '4' }]);
+  assert.deepStrictEqual([r.added.map((b) => b.isbn), r.skipped], [['3', '4'], ['1', '3']]);
+  assert.strictEqual(fs.readFileSync(`${file}.bak`, 'utf8'), before);
+  await s.update('1', (b) => b);
+  assert.strictEqual(fs.readFileSync(`${file}.bak`, 'utf8'), before);
 });

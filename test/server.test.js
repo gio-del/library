@@ -906,3 +906,62 @@ test('covers export over the import limit: several files, all importable in any 
   for (const f of files.reverse()) assert.strictEqual((await B.call('POST', '/api/books/import', f, cb)).status, 200);
   for (const [isbn, img] of images) assert.ok(fs.readFileSync(path.join(B.dataDir, 'covers', `${isbn}.jpg`)).equals(img));
 });
+
+// Counts the writes of books.json (every save ends with a rename onto it).
+function countWrites(t) {
+  const fsp = require('node:fs/promises');
+  const real = fsp.rename;
+  const counter = { n: 0 };
+  t.mock.method(fsp, 'rename', (from, to) => { if (path.basename(to) === 'books.json') counter.n++; return real(from, to); });
+  return counter;
+}
+
+test('changes to the same book sent at once are all saved, a cover upload included', async (t) => {
+  const { call, login, base } = await start(t);
+  const c = await login();
+  const isbn = '9780306406157';
+  await call('POST', '/api/books', { isbn }, c);
+  const url = `/api/books/${isbn}`;
+  for (let i = 1; i <= 10; i++) {
+    const patches = [{ read: i % 2 === 1 }, { rating: (i % 5) + 1 }, { location: `Shelf ${i}` }, { publisher: `Publisher ${i}` }];
+    const all = await Promise.all([
+      ...patches.map((p) => call('PATCH', url, p, c)),
+      fetch(`${base}${url}/cover`, { method: 'PUT', headers: { cookie: c, 'content-type': 'image/jpeg' }, body: JPEG }),
+    ]);
+    assert.deepStrictEqual(all.map((r) => r.status), [200, 200, 200, 200, 200]);
+    const b = await (await call('GET', url, undefined, c)).json();
+    assert.deepStrictEqual([b.read, b.rating, b.location, b.publisher, b.coverSource], [i % 2 === 1, (i % 5) + 1, `Shelf ${i}`, `Publisher ${i}`, 'user']);
+  }
+});
+
+test('import of 500 books: one write of books.json, .bak is the file before the import', async (t) => {
+  const { call, login, dataDir } = await start(t);
+  const c = await login();
+  await call('POST', '/api/books', { manual: true, title: 'Already here' }, c);
+  const file = path.join(dataDir, 'books.json');
+  const before = fs.readFileSync(file, 'utf8');
+  const incoming = Array.from({ length: 500 }, (_, i) => ({ isbn: `m${i.toString(16).padStart(12, '0')}`, title: `Book ${i}` }));
+  const writes = countWrites(t);
+  const r = await call('POST', '/api/books/import', [...incoming, incoming[0], { isbn: 'zz' }], c);
+  assert.deepStrictEqual(await r.json(), { added: 500, skipped: 1, invalid: 1, wishlistAdded: 0 });
+  assert.strictEqual(writes.n, 1);
+  assert.strictEqual(fs.readFileSync(`${file}.bak`, 'utf8'), before);
+});
+
+test('import of a covers file: one write of books.json, .bak is the file before the import', async (t) => {
+  const { call, login, dataDir } = await start(t);
+  const c = await login();
+  const covers = {};
+  for (const title of ['One', 'Two', 'Three']) {
+    const { book } = await (await call('POST', '/api/books', { manual: true, title }, c)).json();
+    covers[book.isbn] = JPEG.toString('base64');
+  }
+  covers.m000000000000 = JPEG.toString('base64'); // not in the library
+  const file = path.join(dataDir, 'books.json');
+  const before = fs.readFileSync(file, 'utf8');
+  const writes = countWrites(t);
+  const r = await call('POST', '/api/books/import', { covers }, c);
+  assert.deepStrictEqual(await r.json(), { covers: 3, skipped: 1 });
+  assert.strictEqual(writes.n, 1);
+  assert.strictEqual(fs.readFileSync(`${file}.bak`, 'utf8'), before);
+});
