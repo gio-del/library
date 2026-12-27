@@ -103,7 +103,7 @@ export function seriesList(books: Book[]): SeriesEntry[] {
       author: first ? authorsOf(first)[0] : '',
     });
   }
-  return [...out.values()].sort((a, b) => Number(!a.missing.length) - Number(!b.missing.length) || a.name.localeCompare(b.name, 'en'));
+  return [...out.values()].sort((a, b) => Number(!a.missing.length) - Number(!b.missing.length) || a.name.localeCompare(b.name, 'en', { numeric: true }));
 }
 
 /** The missing numbers that some wish may be: its title has the series name and, besides it, the number. */
