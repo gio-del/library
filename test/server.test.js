@@ -937,12 +937,12 @@ test('changes to the same book sent at once are all saved, a cover upload includ
 test('import of 500 books: one write of books.json, .bak is the file before the import', async (t) => {
   const { call, login, dataDir } = await start(t);
   const c = await login();
-  await call('POST', '/api/books', { manual: true, title: 'Already here' }, c);
+  const { book: here } = await (await call('POST', '/api/books', { manual: true, title: 'Already here' }, c)).json();
   const file = path.join(dataDir, 'books.json');
   const before = fs.readFileSync(file, 'utf8');
   const incoming = Array.from({ length: 500 }, (_, i) => ({ isbn: `m${i.toString(16).padStart(12, '0')}`, title: `Book ${i}` }));
   const writes = countWrites(t);
-  const r = await call('POST', '/api/books/import', [...incoming, incoming[0], { isbn: 'zz' }], c);
+  const r = await call('POST', '/api/books/import', [...incoming, here, { isbn: 'zz' }], c);
   assert.deepStrictEqual(await r.json(), { added: 500, skipped: 1, invalid: 1, wishlistAdded: 0 });
   assert.strictEqual(writes.n, 1);
   assert.strictEqual(fs.readFileSync(`${file}.bak`, 'utf8'), before);
