@@ -47,6 +47,10 @@ The server queries Open Library, SBN and Google Books in this order; the first t
 
 Sources not queried (because an earlier one already found the book) do not appear.
 
+## Series
+
+The «Series» page (menu at the top right) lists every series with the books you own, how many you have read and the missing numbers, series with gaps first. Each missing number can be searched for the wishlist or on Amazon; «maybe on your wishlist» means that a wish has the series name and that number in its title. A tap on the name opens the Library filtered by that series.
+
 ## Wishlist from Amazon
 
 The «Wishlist» screen has the «Paste the Amazon link» field, which works on every phone. A book you do not have in your hands can also be added with «Search for a book»: write the title (and the author, if you like) and tap a result; results without an ISBN cannot be added. On Android, with the app installed, «Library» also appears among the «Share» targets (`share_target` in the manifest; if the app was already installed Android may take a while to update it). Safari on iPhone does not support this: use the field there.

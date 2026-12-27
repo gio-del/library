@@ -71,6 +71,7 @@ export function Library() {
   useEffect(() => {
     if (first.current) { first.current = false; if (saved) return; }
     pendingScroll.current = null;
+    if (navState?.series) window.scrollTo({ top: 0 });
     setState('all'); setGenre(''); setSeries(typeof navState?.series === 'string' ? navState.series : ''); setLocation(''); setLanguage(''); setPublisher(''); setAuthor(typeof navState?.author === 'string' ? navState.author : ''); setIncomplete(false); setMinRating(0); setQuery(''); setOrder(savedOrder()); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 

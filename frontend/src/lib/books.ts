@@ -83,6 +83,42 @@ export function seriesCounts(books: Book[], f: ReadFilter, selected: string): [s
   return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'en'));
 }
 
+export interface SeriesEntry { name: string; total: number; read: number; unnumbered: number; missing: number[]; author: string }
+
+/** One entry per series, grouped like the Library filter (`seriesKey`): those with gaps first, then by name. */
+export function seriesList(books: Book[]): SeriesEntry[] {
+  const out = new Map<string, SeriesEntry>();
+  // most frequent spelling first: it names the group
+  for (const [name] of seriesCounts(books, 'all', '')) {
+    const key = seriesKey(name);
+    if (out.has(key)) continue;
+    const same = books.filter((b) => seriesKey(seriesOf(b)) === key);
+    const first = sortBooks(same, 'title', true).find((b) => authorsOf(b).length);
+    out.set(key, {
+      name,
+      total: same.length,
+      read: same.filter((b) => b.read).length,
+      unnumbered: same.filter((b) => !seriesNoOf(b)).length,
+      missing: missingInSeries(books, name),
+      author: first ? authorsOf(first)[0] : '',
+    });
+  }
+  return [...out.values()].sort((a, b) => Number(!a.missing.length) - Number(!b.missing.length) || a.name.localeCompare(b.name, 'en', { numeric: true }));
+}
+
+/** The missing numbers that some wish may be: its title has the series name and, besides it, the number. */
+export function wishedNumbers(wishes: { title?: string }[], series: string, numbers: number[]): number[] {
+  const name = workKey(series);
+  if (!name) return [];
+  const found = new Set<number>();
+  for (const w of wishes) {
+    const title = ` ${workKey(w.title)} `;
+    if (!title.includes(` ${name} `)) continue;
+    for (const word of title.split(` ${name} `).join(' ').split(' ')) if (/^\d+$/.test(word)) found.add(Number(word));
+  }
+  return numbers.filter((n) => found.has(n));
+}
+
 export const languageOf = (b: Book) => (typeof b.language === 'string' ? languageLabel(b.language.trim().replace(/\s+/g, ' ')) : '');
 export const publisherOf = (b: Book) => (typeof b.publisher === 'string' ? b.publisher.trim().replace(/\s+/g, ' ') : '');
 
