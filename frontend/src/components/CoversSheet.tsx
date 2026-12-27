@@ -29,7 +29,7 @@ function Parts({ info }: { info: CoversInfo }) {
       {unreadable.length > 0 && (
         <div className="rounded-xl border border-danger p-3">
           <p className="flex gap-2 font-semibold text-danger"><TriangleAlert aria-hidden className="size-5 shrink-0" />{plural(unreadable.length, 'cover')} could not be read and {unreadable.length === 1 ? 'is' : 'are'} not in the backup</p>
-          <ul className="m-0 mt-2 list-none p-0 text-ink [overflow-wrap:anywhere]">{unreadable.map((t, i) => <li key={i}>{t}</li>)}</ul>
+          <ul className="m-0 mt-2 flex list-none flex-col gap-2 p-0 text-ink [overflow-wrap:anywhere]">{unreadable.map((t, i) => <li key={i}>{t}</li>)}</ul>
           <p className="mt-2 text-sm text-muted">Add the cover again from the book page, then export once more.</p>
         </div>
       )}
