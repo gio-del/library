@@ -143,6 +143,8 @@ describe.each([360, 390])('ticking by hand at %i px', (w) => {
     server();
     open();
     await scanTwoOf(4);
+    // the fake camera still has a barcode queued: close it, or it is read after «Start over»
+    await userEvent.click(screen.getByRole('button', { name: 'Close the camera' }));
     expect(screen.queryByRole('button', { name: /^Undo/ })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: `It's here: ${LONG}` }));
     expect(screen.getByText('Seen 3 of 4')).toBeInTheDocument();
