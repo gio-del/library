@@ -9,9 +9,23 @@
 <body>
 <header><img id="emblem" src="/emblem.png" alt=""><h1>Library</h1></header>
 <main>
-  <h2>Server unreachable</h2>
-  <p>Check your connection and try again.</p>
-  <button type="button" onclick="location.reload()">Try again</button>
+  <div class="notice">
+    <div>
+      <h2>Server unreachable</h2>
+      <p>Check your connection and try again.</p>
+    </div>
+    <button type="button" id="retry">Try again</button>
+  </div>
+  <section id="search" hidden>
+    <div class="bar">
+      <label for="q">Do I have it? Title, author or ISBN</label>
+      <input id="q" type="search" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
+      <p id="updated"></p>
+    </div>
+    <p id="status" role="status"></p>
+    <ul id="results"></ul>
+  </section>
 </main>
+<script src="/offline.js"></script>
 </body>
 </html>

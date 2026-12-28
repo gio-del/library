@@ -152,6 +152,11 @@ test('installable app: manifest, icons and sw.js without session; the rest stays
   assert.strictEqual((await call('GET', '/emblem.png')).headers.get('content-type'), 'image/png');
   assert.strictEqual((await call('GET', '/sw.js')).status, 200);
   assert.strictEqual((await call('GET', '/offline.html')).status, 200);
+  // every file the service worker caches must exist, or it does not install at all
+  const sw = await (await call('GET', '/sw.js')).text();
+  const cached = [.../const FILES = \[(.*)\];/.exec(sw)[1].matchAll(/'([^']+)'/g)].map((x) => x[1]);
+  assert.ok(cached.includes('/offline.js'));
+  for (const f of cached) assert.strictEqual((await call('GET', f)).status, 200, f);
   assert.strictEqual((await call('GET', '/api/books')).status, 401);
   assert.strictEqual((await call('GET', '/covers/9780306406157.jpg')).status, 401);
   for (const p of ['/package.json', '/server.js', '/icon.gif', '/../server.js', '/Icon-192.png']) {

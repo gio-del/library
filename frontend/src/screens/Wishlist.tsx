@@ -6,6 +6,7 @@ import { api, ApiError } from '../lib/api';
 import { shareText } from '../lib/share';
 import type { Book, Candidate, WishItem } from '../lib/types';
 import { useBooks } from '../state/books';
+import { updatePhoneList } from '../state/phoneList';
 import { Button, Cover, Field, Input, Msg } from '../components/ui';
 import { SubPage } from '../components/SubPage';
 import { SearchResults, useSearch } from '../components/SearchResults';
@@ -24,6 +25,8 @@ export function Wishlist() {
   useEffect(() => {
     api<WishItem[]>('GET', '/api/wishlist').then(setItems).catch((e: Error) => setErr(e.message));
   }, []);
+
+  useEffect(() => { if (items) updatePhoneList({ wishes: items }); }, [items]);
 
   // «Share → Library» (share_target in the manifest) opens /desideri?title=…&text=…&url=…
   const [params, setParams] = useSearchParams();

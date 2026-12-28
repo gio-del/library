@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, setUnauthorizedHandler } from '../lib/api';
 import { clearInventory } from './inventory';
+import { erasePhoneCopy } from './phoneList';
 
 type Status = 'loading' | 'in' | 'out';
 interface AuthValue {
@@ -17,9 +18,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [coverRead, setCoverRead] = useState(false);
 
   useEffect(() => {
-    setUnauthorizedHandler(() => setStatus('out'));
+    setUnauthorizedHandler(() => { erasePhoneCopy(); setStatus('out'); });
     api<{ authenticated: boolean; coverRead?: boolean }>('GET', '/api/auth/status')
-      .then((s) => { setCoverRead(Boolean(s.coverRead)); setStatus(s.authenticated ? 'in' : 'out'); })
+      .then((s) => { if (!s.authenticated) erasePhoneCopy(); setCoverRead(Boolean(s.coverRead)); setStatus(s.authenticated ? 'in' : 'out'); })
       .catch(() => setStatus('out'));
   }, []);
 
@@ -28,6 +29,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus('in');
   }, []);
   const logout = useCallback(async () => {
+    erasePhoneCopy(); // before the request: on a weak signal it can take long
     await api('POST', '/api/logout').catch(() => {});
     clearInventory();
     setStatus('out');

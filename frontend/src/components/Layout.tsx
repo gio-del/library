@@ -1,5 +1,5 @@
 import { Dialog, DropdownMenu } from 'radix-ui';
-import { ChartNoAxesColumn, Download, EllipsisVertical, Heart, X, Library, LibraryBig, LogOut, NotebookPen, RefreshCw, ScanBarcode, Tags, Upload, type LucideIcon } from 'lucide-react';
+import { ChartNoAxesColumn, Check, Download, EllipsisVertical, Heart, X, Library, LibraryBig, LogOut, NotebookPen, RefreshCw, ScanBarcode, Smartphone, Tags, Upload, type LucideIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import { api } from '../lib/api';
@@ -7,6 +7,7 @@ import { cn } from '../lib/cn';
 import type { Book } from '../lib/types';
 import { useAuth } from '../state/auth';
 import { useBooks } from '../state/books';
+import { phoneListOn, setPhoneList, syncPhoneList } from '../state/phoneList';
 import { useLock } from '../hooks/useLock';
 import { useCompleteMissing } from '../hooks/useCompleteMissing';
 import { CompleteSheet } from './CompleteSheet';
@@ -88,6 +89,17 @@ export function TopBar({ onNotesRestored }: { onNotesRestored(): void }) {
     });
   }
 
+  const [keep, setKeep] = useState(phoneListOn);
+  async function keepList(on: boolean) {
+    if (!setPhoneList(on)) { toast('This phone does not allow saving the list', true); return; }
+    setKeep(on);
+    if (!on) { toast('List removed from this phone'); return; }
+    try {
+      await syncPhoneList();
+      toast('List saved on this phone');
+    } catch { toast('List not saved yet: it will be the next time you open the app', true); }
+  }
+
   async function run() {
     await lock('manage', async () => {
       toast('Re-reading genres…');
@@ -121,7 +133,7 @@ export function TopBar({ onNotesRestored }: { onNotesRestored(): void }) {
       <DropdownMenu.Root>
         <DropdownMenu.Trigger aria-label="More" className="flex size-11 items-center justify-center rounded-full text-white data-[state=open]:bg-plum-2"><EllipsisVertical aria-hidden /></DropdownMenu.Trigger>
         <DropdownMenu.Portal>
-          <DropdownMenu.Content align="end" sideOffset={6} className="z-50 min-w-60 rounded-xl bg-paper p-1.5 shadow-xl">
+          <DropdownMenu.Content align="end" sideOffset={6} className="z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-60 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-xl bg-paper p-1.5 shadow-xl">
             <DropdownMenu.Label className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted">Manage</DropdownMenu.Label>
             <DropdownMenu.Item className={item} asChild><Link to="/statistiche"><ChartNoAxesColumn aria-hidden className="size-5 text-title" />Statistics</Link></DropdownMenu.Item>
             <DropdownMenu.Item className={item} asChild><Link to="/serie"><LibraryBig aria-hidden className="size-5 text-title" />Series</Link></DropdownMenu.Item>
@@ -133,6 +145,11 @@ export function TopBar({ onNotesRestored }: { onNotesRestored(): void }) {
             <DropdownMenu.Item className={item} onSelect={() => void exportCovers()}><Download aria-hidden className="size-5 text-title" />Export covers</DropdownMenu.Item>
             <DropdownMenu.Item className={item} onSelect={() => fileInput.current?.click()}><Upload aria-hidden className="size-5 text-title" />Import</DropdownMenu.Item>
             <DropdownMenu.Separator className="my-1.5 h-px bg-lilac/60" />
+            <DropdownMenu.CheckboxItem className={cn(item, 'py-1.5')} checked={keep} onCheckedChange={(on) => void keepList(on)}>
+              <Smartphone aria-hidden className="size-5 shrink-0 text-title" />
+              <span className="flex-1">Keep a list on this phone<span className="block text-xs text-muted">To search it when the server is unreachable</span></span>
+              <span aria-hidden className={cn('flex size-6 shrink-0 items-center justify-center rounded-md border-2', keep ? 'border-blue bg-blue text-white' : 'border-muted')}>{keep && <Check className="size-4" />}</span>
+            </DropdownMenu.CheckboxItem>
             <DropdownMenu.Item className={item} onSelect={() => void logout()}><LogOut aria-hidden className="size-5 text-title" />Sign out</DropdownMenu.Item>
           </DropdownMenu.Content>
         </DropdownMenu.Portal>

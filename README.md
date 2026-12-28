@@ -31,6 +31,12 @@ On the first save of each day the server also saves the previous state to `DATA_
 
 The daily copies cover only `books.json`. `wishlist.json` has its own `wishlist.json.bak` (the previous version at every save; if the file gets damaged the server starts again from it, with a warning in the log; to restore by hand, with the server stopped, copy `wishlist.json.bak` over `wishlist.json`). `notes.json` (the notes) likewise has `notes.json.bak`. `goal.json` (the reading goal) is a single number and has no `.bak`. Notes and goal are also in the JSON export.
 
+## Searching without the server
+
+«Keep a list on this phone» (menu at the top right, off by default) saves in the browser a copy of the library and the wishlist: only ISBN, title, authors and which of the two lists. When the server cannot be reached, the offline page searches it by title, author or ISBN, ignoring case and accents, and shows the date of the copy. The copy is downloaded at each opening of the app; it is read only.
+
+It is erased by switching the option off, by signing out and when the app finds that the session has expired. A phone that never reaches the server again keeps it: to erase it there, clear the site data in the browser. The copy is not encrypted: anyone who can use the unlocked phone can read it.
+
 ## Reading data from a cover photo
 
 Optional, off by default. To enable it: install Claude Code, sign in (`claude`, once) **as the user that runs the server** and set `CLAUDE_BIN` to the path of the executable. The server runs, without a shell, `claude -p --model haiku --strict-mcp-config --tools Read --allowedTools Read --output-format json` in a temporary folder of the request (always deleted), without web tools, one reading at a time (others get 429). Title, authors, publisher and language read from the cover fill only the empty fields, marked «from photo»; nothing is saved until you press «Save».
