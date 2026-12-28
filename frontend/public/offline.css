@@ -1,0 +1,55 @@
+/* The page is cached on its own, so the palette of src/index.css is repeated here (a test keeps them equal). */
+:root {
+  --color-plum: #492151;
+  --color-lilac: #b8a2e0;
+  --color-lilac-soft: #efe8f8;
+  --color-gold: #e4c08e;
+  --color-cream: #fbf3e5;
+  --color-paper: #fffdf8;
+  --color-ink: #22172a;
+  --color-muted: #5e5266;
+  --color-title: #492151;
+  --color-field: #ffffff;
+  --color-on-gold: #492151;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-plum: #4a2356;
+    --color-lilac: #7d62b0;
+    --color-lilac-soft: #2e2040;
+    --color-gold: #e4c08e;
+    --color-cream: #150f1b;
+    --color-paper: #20162a;
+    --color-ink: #f1eaf7;
+    --color-muted: #b9adc6;
+    --color-title: #d6c3f0;
+    --color-field: #150f1b;
+    --color-on-gold: #492151;
+    color-scheme: dark;
+  }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none; }
+body { margin: 0; background: var(--color-cream); color: var(--color-ink); font: 16px/1.4 system-ui, sans-serif; overflow-wrap: anywhere; }
+:focus-visible { outline: 3px solid var(--color-lilac); outline-offset: 1px; }
+header { display: flex; align-items: center; gap: .5rem; padding: calc(.5rem + env(safe-area-inset-top)) 1rem .5rem; background: var(--color-plum); border-bottom: 3px solid var(--color-gold); }
+header img { width: 44px; height: 44px; padding: 3px; border-radius: 50%; background: var(--color-cream); }
+/* the header is plum in both themes, like the app's: the gold of the moon reads on it */
+h1 { margin: 0; color: var(--color-gold); font: italic 600 1.6rem 'Dancing Script', 'Segoe Script', cursive; }
+main { max-width: 42rem; margin: 0 auto; padding: 0 1rem calc(1rem + env(safe-area-inset-bottom)); }
+.notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; padding: .75rem 0; }
+h2 { margin: 0; color: var(--color-title); font-size: 1.15rem; }
+p { margin: .25rem 0; color: var(--color-muted); font-size: .9rem; }
+button { min-height: 44px; padding: 0 1rem; border: 0; border-radius: .75rem; background: var(--color-lilac-soft); color: var(--color-title); font: 500 1rem system-ui, sans-serif; }
+/* the field and the date of the copy stay on screen while the results scroll */
+.bar { position: sticky; top: 0; padding: .5rem 0 .25rem; background: var(--color-cream); }
+label { display: block; margin-bottom: .25rem; color: var(--color-title); font-size: .9rem; font-weight: 500; }
+input { display: block; width: 100%; min-height: 48px; padding: 0 .75rem; border: 1px solid var(--color-lilac); border-radius: .75rem; background: var(--color-field); color: var(--color-ink); font: inherit; }
+ul { display: grid; gap: .5rem; margin: .5rem 0 0; padding: 0; list-style: none; }
+li { display: grid; justify-items: start; gap: .15rem; padding: .75rem; border-radius: .75rem; background: var(--color-paper); }
+.title { color: var(--color-title); }
+.detail { color: var(--color-muted); font-size: .875rem; }
+.where { margin-top: .25rem; padding: .15rem .7rem; border-radius: 1rem; background: var(--color-lilac-soft); color: var(--color-title); font-size: .875rem; font-weight: 600; }
+.where.wish { background: var(--color-gold); color: var(--color-on-gold); }
