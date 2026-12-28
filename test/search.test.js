@@ -62,7 +62,7 @@ test('one source down or timing out: the other answers; both down: empty', async
 test('GET /api/search: session, title or author required, candidates', async (t) => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lib-srch-'));
   const config = readConfig({ DATA_DIR: dataDir, AUTH_PASSWORD: 'segreto', PORT: '0' });
-  const server = createServer({ config, fetchFn: fake({ ol: json(olDocs), sbn: json(sbnRecs), gb: json({ items: [] }) }) });
+  const server = createServer({ config, fetchFn: fake({ ol: () => json(olDocs), sbn: () => json(sbnRecs), gb: () => json({ items: [] }) }) });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   t.after(() => server.close());
   const base = `http://127.0.0.1:${server.address().port}`;
