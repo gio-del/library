@@ -1301,7 +1301,7 @@ describe('complete missing data', () => {
     vi.stubGlobal('fetch', vi.fn(async (u: string, i?: RequestInit) => {
       if (i?.method !== 'POST') return base(u, i);
       calls.push(`POST ${u}`);
-      if (u.includes(list[0].isbn)) return new Response(JSON.stringify({ book: { ...list[0], title: 'Uno', cover: 'x.jpg', lookup: undefined } }), { status: 200 });
+      if (u.includes(list[0].isbn)) return new Response(JSON.stringify({ book: { ...list[0], title: 'Uno', cover: 'x.jpg', lookup: undefined, detailsChecked: true } }), { status: 200 });
       if (u.includes(list[1].isbn)) return new Response(JSON.stringify({ error: 'boom' }), { status: 500 });
       return new Response(JSON.stringify({ book: list[2], sources: { openlibrary: 'error', sbn: 'notfound' } }), { status: 200 });
     }));
