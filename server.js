@@ -214,13 +214,15 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
           if (f.dewey) dewey = f.dewey;
         } catch { /* stays as is */ }
       }
-      const cur = await store.get(b.isbn);
-      if (!cur || cur.genresManual) continue;
-      const genres = classify(subjects, { dewey, title: cur.title, description: cur.description });
-      const next = { ...cur, genres };
-      if (Array.isArray(subjects)) next.subjects = subjects;
-      if (dewey) next.dewey = dewey;
-      if (JSON.stringify(next) !== JSON.stringify(cur)) { await store.replace(next); changed++; }
+      await store.update(b.isbn, (cur) => {
+        if (cur.genresManual) return cur;
+        const next = { ...cur, genres: classify(subjects, { dewey, title: cur.title, description: cur.description }) };
+        if (Array.isArray(subjects)) next.subjects = subjects;
+        if (dewey) next.dewey = dewey;
+        if (JSON.stringify(next) === JSON.stringify(cur)) return cur;
+        changed++;
+        return next;
+      });
     }
     return changed;
   }
@@ -392,26 +394,24 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
       let parsed = null;
       try { parsed = JSON.parse(text); } catch { /* parseImport reports it */ }
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && parsed.covers && typeof parsed.covers === 'object' && !Array.isArray(parsed.covers) && !('books' in parsed)) {
-        let restored = 0;
-        let skipped = 0;
-        for (const [key, enc] of Object.entries(parsed.covers).slice(0, 5000)) {
+        const entries = Object.entries(parsed.covers).slice(0, 5000);
+        const images = new Map();
+        for (const [key, enc] of entries) {
           const img = typeof enc === 'string' && keyRe('').test(key) ? Buffer.from(enc, 'base64') : null;
-          const book = img && img.length <= MAX_COVER_UPLOAD && isJpeg(img) ? await store.get(key) : null;
-          // the file name comes from the ISBN of the book already in the library, never from the file
-          if (!book || book.cover) { skipped++; continue; }
-          const next = { ...book };
-          await saveCover(next, img);
-          if (!next.cover) { skipped++; continue; }
-          next.coverSource = 'user';
-          await store.replace(next);
-          restored++;
+          if (img && img.length <= MAX_COVER_UPLOAD && isJpeg(img)) images.set(key, img);
         }
-        return send(res, 200, { covers: restored, skipped });
+        // the file name comes from the ISBN of the book already in the library, never from the file
+        const { updated } = await store.bulk([...images.keys()], async (cur) => {
+          if (cur.cover) return undefined;
+          const next = { ...cur };
+          await saveCover(next, images.get(cur.isbn));
+          return next.cover ? { ...next, coverSource: 'user' } : undefined;
+        });
+        return send(res, 200, { covers: updated.length, skipped: entries.length - updated.length });
       }
       const r = parseImport(text);
       if (r.error) return send(res, 400, { error: r.error });
-      let added = 0;
-      for (const b of r.books) if (await store.add(b)) added++;
+      const added = (await store.addMissing(r.books)).added.length;
       let wishlistAdded = 0;
       for (const w of r.wishlist) if (!(await store.get(w.isbn)) && (await wishlist.add(w))) wishlistAdded++;
       // a damaged file on the server stays as is: the books have already been imported
@@ -446,12 +446,12 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
     if (req.method === 'POST' && p === '/api/books/restore') {
       const last = lastDeleted;
       if (!last || now() - last.at > UNDO_MS) { lastDeleted = null; return send(res, 404, { error: 'Nothing to restore' }); }
-      const r = await store.restore(last.items.map((i) => i.book));
-      if (!r.restored.length) return send(res, 409, { error: 'The book is already in the library' });
+      const r = await store.addMissing(last.items.map((i) => i.book));
+      if (!r.added.length) return send(res, 409, { error: 'The book is already in the library' });
       lastDeleted = null;
       await fsp.mkdir(coversDir, { recursive: true, mode: 0o700 });
-      for (const i of last.items) if (i.cover && r.restored.includes(i.book)) await fsp.writeFile(path.join(coversDir, i.book.cover), i.cover, { mode: 0o600 });
-      return send(res, 200, { books: r.restored, skipped: r.skipped });
+      for (const i of last.items) if (i.cover && r.added.includes(i.book)) await fsp.writeFile(path.join(coversDir, i.book.cover), i.cover, { mode: 0o600 });
+      return send(res, 200, { books: r.added, skipped: r.skipped });
     }
     if (req.method === 'POST' && p === '/api/books/bulk') {
       const b = await readJson(req, MAX_BULK_BODY);
@@ -539,12 +539,13 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
       if (sn.error) return send(res, 400, { error: sn.error });
       if ('value' in sn) patch.seriesNo = sn.value;
       if (!Object.keys(patch).length && !rd.unset.length) return send(res, 400, { error: 'Invalid status' });
-      const old = await store.get(pt[1]);
-      const next = old && { ...old, ...patch };
-      for (const k of rd.unset) if (next) delete next[k];
-      if (next && !next.location) delete next.location;
-      if (next && next.seriesNo == null) delete next.seriesNo;
-      const book = next && (await store.replace(next));
+      const book = await store.update(pt[1], (cur) => {
+        const next = { ...cur, ...patch };
+        for (const k of rd.unset) delete next[k];
+        if (!next.location) delete next.location;
+        if (next.seriesNo == null) delete next.seriesNo;
+        return next;
+      });
       return book ? send(res, 200, { book }) : send(res, 404, { error: 'Not found' });
     }
     if (req.method === 'POST' && p === '/api/cover-read') {
