@@ -1,7 +1,8 @@
 import type { Book } from './types';
 
 export const hasIsbn = (b: Book) => /^\d{13}$/.test(b.isbn);
-export const needsRetry = (b: Book) => hasIsbn(b) && (b.lookup === 'failed' || !b.cover);
+// Language and page count are asked once: `detailsChecked` says no source has more.
+export const needsRetry = (b: Book) => hasIsbn(b) && (b.lookup === 'failed' || !b.cover || ((!b.language || !b.pages) && !b.detailsChecked));
 /** At least one of cover, authors, publisher and year is missing. */
 export const isIncomplete = (b: Book) =>
   !b.cover || authorsOf(b).length === 0 || !(typeof b.publisher === 'string' && b.publisher.trim()) || !(typeof b.year === 'number' ? Number.isFinite(b.year) && b.year !== 0 : typeof b.year === 'string' && b.year.trim());

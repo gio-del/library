@@ -48,7 +48,7 @@ export function useCompleteMissing() {
       try {
         const r = await retryLookup(isbn);
         upsert(r.book);
-        if (r.book.lookup !== 'failed' && r.book.cover) sum.completed++;
+        if (!needsRetry(r.book)) sum.completed++;
         else {
           sum.incomplete++;
           if (Object.values(r.sources || {}).includes('error')) sum.unreached++;
