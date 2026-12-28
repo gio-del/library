@@ -181,6 +181,18 @@ describe('sorting by reading and year', () => {
   });
 });
 
+describe('authorCounts', () => {
+  it('authorCounts groups authors ignoring case and accents and counts once per book', () => {
+    const list = [
+      { isbn: '1', title: 'A', authors: ['Jane Austen', 'jane austen'] },
+      { isbn: '2', title: 'B', authors: ['JANE AUSTEN', 'Élodie Rossi'], read: true },
+      { isbn: '3', title: 'C' },
+    ] as Book[];
+    expect(authorCounts(list, 'all', '')).toEqual([['Jane Austen', 2], ['Élodie Rossi', 1]]);
+    expect(authorCounts(list, 'read', 'Zed')).toEqual([['Élodie Rossi', 1], ['JANE AUSTEN', 1], ['Zed', 0]]);
+  });
+});
+
 describe('topAuthors', () => {
   const b = (authors: string[], read = false): Book => ({ isbn: '', title: 't', authors, read } as Book);
   it('sorts by books then surname, counts read ones, ignores under 2 books and limits to 5', () => {
