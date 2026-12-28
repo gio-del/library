@@ -27,7 +27,7 @@ document.getElementById('retry').addEventListener('click', () => location.reload
     ...copy.books.map((b) => ({ ...b, where: 'In your library' })),
     ...copy.wishes.filter((w) => !owned.has(w.isbn)).map((w) => ({ ...w, where: 'On your wishlist', wish: true })),
   ].map((i) => ({ ...i, text: fold(`${i.title} ${i.authors.join(' ')}`) }))
-    .sort((a, b) => a.title.localeCompare(b.title, 'en'));
+    .sort((a, b) => a.title.localeCompare(b.title, 'en', { numeric: true }));
 
   const date = new Date(copy.updated).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
   const input = document.getElementById('q');
