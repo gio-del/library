@@ -168,3 +168,92 @@ describe('Inventory', () => {
     detect.mockImplementation(async () => [{ rawValue: ISBN }]);
   });
 });
+
+describe('Light', () => {
+  function lightCamera(caps: object | undefined = { torch: true, focusMode: ['continuous'] }) {
+    const tracks: { stop: ReturnType<typeof vi.fn>; applyConstraints: ReturnType<typeof vi.fn>; getCapabilities?: () => object }[] = [];
+    const getUserMedia = vi.fn(async () => {
+      const t = { stop: vi.fn(), applyConstraints: vi.fn(async () => {}), ...(caps && { getCapabilities: () => caps }) };
+      tracks.push(t);
+      return { getTracks: () => [t], getVideoTracks: () => [t] };
+    });
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } });
+    HTMLMediaElement.prototype.play = vi.fn(async () => {});
+    return tracks;
+  }
+  const lit = (on: boolean) => ({ advanced: [{ torch: on, focusMode: 'continuous' }] });
+  const openCamera = async () => userEvent.click(await screen.findByRole('button', { name: 'Open the camera' }));
+  const light = () => screen.queryByRole('button', { name: 'Light' });
+
+  it('switches the light on and off; aria-pressed follows', async () => {
+    server();
+    const tracks = lightCamera();
+    open();
+    expect(light()).not.toBeInTheDocument();
+    await openCamera();
+    const button = await screen.findByRole('button', { name: 'Light' });
+    expect(button).toHaveAttribute('aria-pressed', 'false');
+    expect(button.className).toContain('min-h-11');
+    await userEvent.click(button);
+    expect(tracks[0].applyConstraints).toHaveBeenLastCalledWith(lit(true));
+    expect(button).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(button);
+    expect(tracks[0].applyConstraints).toHaveBeenLastCalledWith(lit(false));
+    expect(button).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('taps while the camera is switching are ignored: button and track agree', async () => {
+    server();
+    const tracks = lightCamera();
+    open();
+    await openCamera();
+    const button = await screen.findByRole('button', { name: 'Light' });
+    let done = () => {};
+    tracks[0].applyConstraints.mockClear();
+    tracks[0].applyConstraints.mockImplementationOnce(() => new Promise<void>((r) => { done = r; }));
+    await userEvent.tripleClick(button);
+    expect(tracks[0].applyConstraints).toHaveBeenCalledTimes(1);
+    expect(button).toHaveAttribute('aria-pressed', 'false');
+    done();
+    await waitFor(() => expect(button).toHaveAttribute('aria-pressed', 'true'));
+  });
+
+  it('a refused change leaves the button as it was and says so', async () => {
+    server();
+    const tracks = lightCamera();
+    open();
+    await openCamera();
+    const button = await screen.findByRole('button', { name: 'Light' });
+    tracks[0].applyConstraints.mockRejectedValueOnce(new Error('no'));
+    await userEvent.click(button);
+    expect(await screen.findByRole('alert')).toHaveTextContent('The light did not respond');
+    expect(button).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('closing the camera or leaving the screen stops the track; reopening starts off', async () => {
+    server();
+    const tracks = lightCamera();
+    const view = open();
+    await openCamera();
+    await userEvent.click(await screen.findByRole('button', { name: 'Light' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Close the camera' }));
+    expect(tracks[0].stop).toHaveBeenCalled();
+    expect(light()).not.toBeInTheDocument();
+    await openCamera();
+    expect(await screen.findByRole('button', { name: 'Light' })).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(screen.getByRole('button', { name: 'Light' }));
+    expect(tracks[1].applyConstraints).toHaveBeenLastCalledWith(lit(true));
+    view.unmount();
+    expect(tracks[1].stop).toHaveBeenCalled();
+  });
+
+  it.each([['no torch', { focusMode: ['continuous'] }], ['no getCapabilities', undefined]])('%s: no button, no error', async (_, caps) => {
+    server();
+    lightCamera(caps ?? null as never);
+    open();
+    await openCamera();
+    expect(await screen.findByRole('button', { name: 'Close the camera' })).toBeInTheDocument();
+    expect(light()).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});

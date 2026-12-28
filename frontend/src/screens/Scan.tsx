@@ -1,4 +1,4 @@
-import { Camera, CircleCheck, CircleX, Heart, Search, Undo2 } from 'lucide-react';
+import { Camera, CircleCheck, CircleX, Flashlight, FlashlightOff, Heart, Search, Undo2 } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
@@ -217,15 +217,21 @@ export function Scan() {
   const book = verdict?.book;
   const mixed = results.some((r) => r.wish);
   const Icon = verdict?.yes ? CircleCheck : CircleX;
+  const LightIcon = scanner.torchOn ? Flashlight : FlashlightOff;
   return (
     <section className="flex flex-col gap-3">
       <div className="overflow-hidden rounded-2xl bg-paper shadow-sm">
         <video ref={scanner.videoRef} playsInline muted hidden={!scanner.active} className="block aspect-[4/3] max-h-[32dvh] w-full bg-black object-cover" />
         {!scanner.active && <p className="flex items-center justify-center gap-2 bg-lilac-soft py-6 text-title"><Camera aria-hidden className="size-8" />Point at the barcode</p>}
-        <div className="p-3">
+        <div className="flex gap-2 p-3">
           {scanner.active
-            ? <Button key="close" variant="ghost" className="w-full" onClick={scanner.stop}>Close the camera</Button>
-            : <Button key="open" className="w-full" onClick={() => void scanner.start()}>Open the camera</Button>}
+            ? <Button key="close" variant="ghost" className="flex-1" onClick={scanner.stop}>Close the camera</Button>
+            : <Button key="open" className="flex-1" onClick={() => void scanner.start()}>Open the camera</Button>}
+          {scanner.torchAvailable && (
+            <Button variant="ghost" aria-pressed={scanner.torchOn} className={cn(scanner.torchOn && 'bg-gold text-on-gold')} onClick={() => void scanner.toggleTorch()}>
+              <LightIcon aria-hidden className="size-5" />Light
+            </Button>
+          )}
         </div>
       </div>
       <label className="flex min-h-11 items-center gap-3">
