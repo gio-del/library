@@ -1,6 +1,7 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api } from '../lib/api';
 import type { Book } from '../lib/types';
+import { syncPhoneList, updatePhoneList } from './phoneList';
 
 interface BooksValue {
   books: Book[];
@@ -23,6 +24,10 @@ const Ctx = createContext<BooksValue | null>(null);
 export function BooksProvider({ children }: { children: ReactNode }) {
   const [books, setBooks] = useState<Book[]>([]);
   const [loaded, setLoaded] = useState(false);
+
+  // The copy on the phone (opt-in) is downloaded at each opening of the app, then follows the changes.
+  useEffect(() => { syncPhoneList().catch(() => { /* the previous copy stays, with its date */ }); }, []);
+  useEffect(() => { if (loaded) updatePhoneList({ books }); }, [books, loaded]);
 
   const load = useCallback(async () => {
     setBooks(await api<Book[]>('GET', '/api/books'));

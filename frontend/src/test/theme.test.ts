@@ -43,3 +43,11 @@ describe.each([['chiaro', light], ['scuro', dark]] as const)('theme %s', (_n, t)
 it('the dark theme redefines every variable of the light theme', () => {
   expect(Object.keys(dark).sort()).toEqual(Object.keys(light).sort());
 });
+
+it('the offline page repeats the palette of the app', () => {
+  const offline = readFileSync('public/offline.css', 'utf8');
+  const at = offline.indexOf('@media (prefers-color-scheme: dark)');
+  for (const [block, palette] of [[offline.slice(0, at), light], [offline.slice(at), dark]] as const) {
+    for (const [name, value] of Object.entries(vars(block))) expect(value, name).toBe(palette[name]);
+  }
+});
