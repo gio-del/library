@@ -79,7 +79,7 @@ describe.each([360, 390])('add its barcode at %i px', (w) => {
     await userEvent.dblClick(add);
     await screen.findByText('Barcode added');
     expect(sent).toEqual([ISBN]);
-    expect(where()).toBe(`/libro/${ISBN}`);
+    await waitFor(() => expect(where()).toBe(`/libro/${ISBN}`));
     expect(screen.queryByText('Book not found')).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add its barcode' })).toBeNull();
