@@ -1067,7 +1067,7 @@ test('lookup lists the owned books with the same title under another ISBN, witho
   };
   const { call, login, dataDir } = await start(t, fetchFn);
   const sid = await login();
-  const add = async (book) => (await (await call('POST', '/api/books/manual', { force: true, ...book }, sid)).json()).book;
+  const add = async (book) => (await (await call('POST', '/api/books', { manual: true, force: true, ...book }, sid)).json()).book;
   const owned = await add({ title: '  la CITTA  invisibile ', authors: ['Calvino, I.'], publisher: 'Einaudi', year: '1972', edition: 'First' });
   const noAuthor = await add({ title: 'La città invisibile' });
   await add({ title: 'La città invisibile', authors: ['Altra Persona'] });
