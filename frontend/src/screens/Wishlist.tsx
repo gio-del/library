@@ -1,7 +1,7 @@
 import { ExternalLink, Plus, Search, Share2, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { amazonSearchUrl, wishlistText } from '../lib/books';
+import { amazonSearchUrl, sameTitleBy, wishlistText } from '../lib/books';
 import { api, ApiError } from '../lib/api';
 import { shareText } from '../lib/share';
 import type { Book, Candidate, WishItem } from '../lib/types';
@@ -12,11 +12,14 @@ import { SearchResults, useSearch } from '../components/SearchResults';
 import { useToast } from '../components/Toast';
 
 export function Wishlist() {
-  const { upsert } = useBooks();
+  const { books, loaded, load, upsert } = useBooks();
   const { toast } = useToast();
   const [items, setItems] = useState<WishItem[] | null>(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState('');
+  // the library is needed to mark the books of an author that are already owned
+  const [noBooks, setNoBooks] = useState(false);
+  useEffect(() => { if (!loaded) load().catch(() => setNoBooks(true)); }, [loaded, load]);
 
   useEffect(() => {
     api<WishItem[]>('GET', '/api/wishlist').then(setItems).catch((e: Error) => setErr(e.message));
@@ -81,8 +84,42 @@ export function Wishlist() {
 
   function submitSearch(e: FormEvent) {
     e.preventDefault();
-    if (title.trim()) void search.run(title, author);
-    else setTitleErr('Write the title first');
+    if (title.trim() || author.trim()) { setAdded([]); void search.run(title, author); }
+    else setTitleErr('Write a title or an author');
+  }
+
+  // An author without a title: the list of their books, where several can be added one after the other.
+  const byAuthor = !search.query.title && !!search.query.author;
+  const [pendingIsbns, setPendingIsbns] = useState<string[]>([]);
+  const pending = useRef(new Set<string>());
+  const [added, setAdded] = useState<Candidate[]>([]);
+
+  // Why a result of the author search cannot be added; the searched author counts even if the catalog omits it.
+  function known(c: Candidate): string {
+    const it = { ...c, authors: [...c.authors, search.query.author] };
+    if (books.some((b) => sameTitleBy(it, b))) return 'In your library';
+    if ([...(items || []), ...added].some((w) => sameTitleBy(it, w))) return 'On your wishlist';
+    if (pendingIsbns.includes(c.isbn) && c.isbn) return 'Adding the book…';
+    if ((!loaded && !noBooks) || (items === null && !err)) return 'Checking your library…';
+    return '';
+  }
+
+  function blocked(c: Candidate): string {
+    return (byAuthor && known(c)) || (c.isbn ? '' : 'Cannot be added: this result has no ISBN.');
+  }
+
+  async function addByAuthor(c: Candidate) {
+    if (pending.current.has(c.isbn)) return;
+    pending.current.add(c.isbn);
+    setPendingIsbns([...pending.current]);
+    try {
+      const r = await api<{ status: 'saved' | 'exists'; item: WishItem }>('POST', '/api/wishlist', { isbn: c.isbn, title: c.title, authors: c.authors });
+      setItems((cur) => [...(cur || []).filter((x) => x.isbn !== r.item.isbn), r.item]);
+      setAdded((cur) => [...cur, c]);
+      toast(r.status === 'exists' ? 'Already on your wishlist' : 'Added to your wishlist');
+    } catch (e) { toast((e as Error).message, true); }
+    pending.current.delete(c.isbn);
+    setPendingIsbns([...pending.current]);
   }
 
   async function addResult(c: Candidate) {
@@ -164,13 +201,13 @@ export function Wishlist() {
           <Field label="Title" error={titleErr}>
             <Input autoFocus={!find} value={title} onChange={(e) => { setTitle(e.target.value); setTitleErr(''); }} enterKeyHint="search" autoComplete="off" />
           </Field>
-          <Field label="Author (optional)">
-            <Input value={author} onChange={(e) => setAuthor(e.target.value)} enterKeyHint="search" autoComplete="off" />
+          <Field label="Author">
+            <Input value={author} onChange={(e) => { setAuthor(e.target.value); setTitleErr(''); }} enterKeyHint="search" autoComplete="off" />
           </Field>
           <Button type="submit" className="w-full" disabled={adding || search.busy}>{adding ? 'Adding the book…' : 'Search'}</Button>
         </form>
       )}
-      <SearchResults search={search} emptyText="No results. Check the title, or search without the author." action="Add to wishlist" blocked={(c) => (c.isbn ? '' : 'Cannot be added: this result has no ISBN.')} onPick={(c) => void addResult(c)} />
+      <SearchResults search={search} title={byAuthor ? `Books by ${search.query.author}` : undefined} keepOpen={byAuthor} emptyText={byAuthor ? 'No books found for this author.' : 'No results. Check the title, or search without the author.'} action="Add to wishlist" blocked={blocked} onPick={(c) => void (byAuthor ? addByAuthor(c) : addResult(c))} />
       {!err && items !== null && <Button className="mb-3" disabled={items.length === 0} onClick={() => void share()}><Share2 aria-hidden className="size-5" />Share the list</Button>}
       {err ? <Msg text={err} error /> : items === null ? <Msg text="Loading…" /> : items.length === 0 ? <Msg text="Your wishlist is empty: paste an Amazon link above, search for a book or add books from the Scan screen." /> : (
         <ul className="m-0 flex list-none flex-col gap-3 p-0">

@@ -59,7 +59,7 @@ test('one source down or timing out: the other answers; both down: empty', async
   assert.deepStrictEqual(await searchBooks('P', '', fake({ ol: timeout, sbn: timeout })), []);
 });
 
-test('GET /api/search: session, required title, candidates', async (t) => {
+test('GET /api/search: session, title or author required, candidates', async (t) => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lib-srch-'));
   const config = readConfig({ DATA_DIR: dataDir, AUTH_PASSWORD: 'segreto', PORT: '0' });
   const server = createServer({ config, fetchFn: fake({ ol: json(olDocs), sbn: json(sbnRecs), gb: json({ items: [] }) }) });
@@ -69,7 +69,11 @@ test('GET /api/search: session, required title, candidates', async (t) => {
   assert.strictEqual((await fetch(`${base}/api/search?title=x`)).status, 401);
   const sid = (await fetch(`${base}/api/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: 'segreto' }) })).headers.get('set-cookie').split(';')[0];
   const get = (q) => fetch(`${base}/api/search?${q}`, { headers: { cookie: sid } });
-  assert.strictEqual((await get('author=a')).status, 400);
+  assert.strictEqual((await get('')).status, 400);
+  assert.strictEqual((await get('title=%20&author=%20')).status, 400);
+  const byAuthor = await get('author=Jane%20Austen');
+  assert.strictEqual(byAuthor.status, 200);
+  assert.ok((await byAuthor.json()).candidates.length > 0);
   const ok = await (await get('title=Persuasione&author=Austen')).json();
   assert.ok(ok.candidates.length > 0 && ok.candidates.length <= 8);
   assert.deepStrictEqual(ok.failed, []);
@@ -105,4 +109,23 @@ test('three sources: no duplicate ISBN, at most 8', async () => {
   const isbns = r.map((c) => c.isbn).filter(Boolean);
   assert.strictEqual(new Set(isbns).size, isbns.length);
   assert.ok(r.some((c) => c.source === 'googlebooks'));
+});
+
+test('author only: every source is asked for the author, with a limit and a timeout, and no title', async () => {
+  const asked = [];
+  const inner = fake({ ol: json(olDocs), sbn: json(sbnRecs), gb: json(gbItems) });
+  await searchBooks('', 'Jane Austen', (url, init) => { asked.push({ url: new URL(url), signal: init.signal }); return inner(url); });
+  const [ol, sbn, gb] = ['openlibrary.org', 'opac.sbn.it', 'www.googleapis.com'].map((h) => asked.find((a) => a.url.hostname === h).url.searchParams);
+  assert.deepStrictEqual([ol.get('author'), ol.has('title'), ol.get('limit')], ['Jane Austen', false, '8']);
+  assert.deepStrictEqual([sbn.get('autore'), sbn.has('titolo'), sbn.get('rows')], ['Jane Austen', false, '8']);
+  assert.deepStrictEqual([gb.get('q'), gb.get('maxResults')], ['inauthor:"Jane Austen"', '8']);
+  assert.ok(asked.every((a) => a.signal instanceof AbortSignal));
+});
+
+test('author only: a title is listed once, preferring an edition with ISBN; a failing source does not block', async () => {
+  const ol = { docs: [{ title: 'Emma' }, { title: 'Persuasione', isbn: ['9788893420938'] }] };
+  const sbn = { briefRecords: [{ titolo: 'EMMA / Jane Austen', isbn: '9788806222000' }, { titolo: 'Persuasione', isbn: '9780306406157' }] };
+  const r = await searchBooksDetailed('', 'Jane Austen', fake({ ol: json(ol), sbn: json(sbn), gb: timeout }));
+  assert.deepStrictEqual(r.results.map((c) => [c.title, c.isbn]), [['EMMA', '9788806222000'], ['Persuasione', '9788893420938']]);
+  assert.deepStrictEqual(r.failed, ['googlebooks']);
 });
