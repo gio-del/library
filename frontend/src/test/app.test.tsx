@@ -921,9 +921,13 @@ describe('app', () => {
     expect(screen.queryByText(/In your library/)).not.toBeInTheDocument();
   });
 
-  it.each([360, 390])('another edition at %i px: warning, Add anyway only once, Open the one you have', async (w) => {
-    window.innerWidth = w;
-    const NEW = { isbn: '9780804429573', title: 'MANSFIELD park', authors: ['Jane Austen'], cover: null };
+  const OTHER = '9780804429573';
+  const COPY = { isbn: '9780306406157', title: 'Mansfield Park', publisher: 'Penguin', year: '2003', edition: '' };
+  const NOTICE = 'You already have this title in another edition';
+  const FOUND = { isbn: OTHER, title: 'MANSFIELD park', authors: ['Jane Austen'], sameTitle: [COPY] };
+
+  // Scan of an ISBN that is not owned; `lookup` answers the preview, `wishes` is the wishlist.
+  function editionServer(lookup: (isbn: string) => unknown, wishes: unknown[] = []) {
     const calls: string[] = [];
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
       const m = init?.method || 'GET';
@@ -931,44 +935,98 @@ describe('app', () => {
       const ok = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status });
       if (url === '/api/auth/status') return ok({ authenticated: true });
       if (url === '/api/books' && m === 'GET') return ok(BOOKS);
-      if (url === `/api/books/${NEW.isbn}`) return ok({ error: 'Not found' }, 404);
-      if (url === `/api/lookup/${NEW.isbn}`) return ok(NEW);
-      if (url === '/api/wishlist') return ok([]);
-      if (url === '/api/books' && m === 'POST') return ok({ status: 'saved', book: NEW }, 201);
+      if (url.startsWith('/api/lookup/')) {
+        const r = await lookup(url.slice('/api/lookup/'.length));
+        return r ? ok(r) : ok({ error: 'down' }, 500);
+      }
+      if (url === '/api/wishlist' && m === 'GET') return ok(wishes);
+      if (url === '/api/wishlist') return ok({ status: 'saved', item: { isbn: OTHER, title: 'Mansfield Park', authors: [] } }, 201);
+      if (url === '/api/books' && m === 'POST') return ok({ status: 'saved', book: { isbn: OTHER, title: 'Mansfield Park', authors: [] } }, 201);
       return ok({ error: 'Not found' }, 404);
     }));
-    open('/scansiona');
+    return calls;
+  }
+  const scan = async (isbn = OTHER) => {
     const box = await screen.findByRole('textbox', { name: 'ISBN, title or author' });
-    await userEvent.type(box, `${NEW.isbn}{Enter}`);
-    expect(await screen.findByText('You already have another edition: Mansfield Park (ISBN 9780306406157)')).toBeInTheDocument();
-    await userEvent.dblClick(screen.getByRole('button', { name: 'Add anyway' }));
+    await userEvent.clear(box);
+    await userEvent.type(box, `${isbn}{Enter}`);
+  };
+
+  it.each([360, 390])('another edition at %i px: notice with the owned copy, one tap adds', async (w) => {
+    window.innerWidth = w;
+    const calls = editionServer(() => FOUND);
+    open('/scansiona');
+    await scan();
+    expect(await screen.findByText(NOTICE)).toBeInTheDocument();
+    expect(screen.getByText('Penguin, 2003')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'You don’t have this edition' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open the one you have' }).className).toContain('min-h-11');
+    expect(screen.getByRole('button', { name: 'Add to wishlist' })).toBeInTheDocument();
+    await userEvent.dblClick(screen.getByRole('button', { name: 'Add to library' }));
     expect(await screen.findByText('Added to the library')).toBeInTheDocument();
+    expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
     expect(calls.filter((c) => c === 'POST /api/books')).toHaveLength(1);
   });
 
-  it('another edition: Open the one you have leads to the book page; same title by another author does not warn', async () => {
+  it('another edition: put on the wishlist with one tap, the notice stays; Open leads to the book', async () => {
     window.innerWidth = 360;
-    let lookup: unknown = { isbn: '9780804429573', title: 'Mansfield Park', authors: ['Altra Persona'], cover: null };
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-      const ok = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status });
-      if (url === '/api/auth/status') return ok({ authenticated: true });
-      if (url === '/api/books') return ok(BOOKS);
-      if (url === '/api/books/9780804429573') return ok({ error: 'Not found' }, 404);
-      if (url === '/api/lookup/9780804429573') return ok(lookup);
-      if (url === '/api/wishlist') return ok([]);
-      return ok({ error: 'Not found' }, 404);
-    }));
+    const calls = editionServer(() => FOUND);
     open('/scansiona');
-    const box = await screen.findByRole('textbox', { name: 'ISBN, title or author' });
-    await userEvent.type(box, '9780804429573{Enter}');
-    expect(await screen.findByRole('button', { name: 'Add to library' })).toBeInTheDocument();
+    await scan();
+    await screen.findByText(NOTICE);
+    await userEvent.dblClick(screen.getByRole('button', { name: 'Add to wishlist' }));
+    expect(await screen.findByRole('heading', { name: 'Added to your wishlist' })).toBeInTheDocument();
+    expect(calls.filter((c) => c === 'POST /api/wishlist')).toHaveLength(1);
+    expect(screen.getByText(NOTICE)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Open the one you have' }));
+    expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
+  });
+
+  it.each([360, 390])('a wished book at %i px shows the notice too', async (w) => {
+    window.innerWidth = w;
+    editionServer(() => FOUND, [{ isbn: OTHER, title: 'Mansfield Park', authors: ['Jane Austen'], cover: null }]);
+    open('/scansiona');
+    await scan();
+    expect(await screen.findByText(NOTICE)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'It is on your wishlist' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'I bought it' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['finds no title', { isbn: OTHER, title: '', authors: [], sameTitle: [] }],
+    ['fails', null],
+    ['matches nothing owned', { ...FOUND, sameTitle: [] }],
+  ])('no notice when the lookup %s', async (_, answer) => {
+    window.innerWidth = 360;
+    const calls = editionServer(() => answer);
+    open('/scansiona');
+    await scan();
+    await screen.findByRole('button', { name: 'Add to library' });
+    await waitFor(() => expect(calls).toContain(`GET /api/lookup/${OTHER}`));
     await new Promise((r) => setTimeout(r, 20));
-    expect(screen.queryByText(/another edition/)).not.toBeInTheDocument();
-    lookup = { isbn: '9780804429573', title: 'Mansfield Park', authors: ['Jane Austen'], cover: null };
-    await userEvent.clear(box);
-    await userEvent.type(box, '9780804429573{Enter}');
-    await userEvent.click(await screen.findByRole('button', { name: 'Open the one you have' }));
-    expect(screen.queryByRole('button', { name: 'Open the one you have' })).not.toBeInTheDocument();
+    expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
+  });
+
+  it('a late lookup answer never appears on the next scan, nor undoes an add', async () => {
+    window.innerWidth = 360;
+    const late: ((v: unknown) => void)[] = [];
+    editionServer((isbn) => (isbn === OTHER ? new Promise((r) => late.push(r)) : { isbn, title: '', authors: [], sameTitle: [] }));
+    open('/scansiona');
+    await scan();
+    await waitFor(() => expect(late).toHaveLength(1));
+    await scan('9780306406171');
+    await screen.findByRole('button', { name: 'Add to library' });
+    await act(async () => { late[0](FOUND); await new Promise((r) => setTimeout(r, 20)); });
+    expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
+    expect(screen.queryByText('MANSFIELD park')).not.toBeInTheDocument();
+
+    await scan();
+    await waitFor(() => expect(late).toHaveLength(2));
+    await userEvent.click(screen.getByRole('button', { name: 'Add to library' }));
+    await screen.findByRole('heading', { name: 'Added to the library' });
+    await act(async () => { late[1](FOUND); await new Promise((r) => setTimeout(r, 20)); });
+    expect(screen.getByRole('heading', { name: 'Added to the library' })).toBeInTheDocument();
+    expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
   });
 
   it('wishlist at 360 px: the Amazon link has the right href, target and rel', async () => {

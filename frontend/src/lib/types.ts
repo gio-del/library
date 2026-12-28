@@ -21,6 +21,9 @@ export interface Book {
   added?: string;
 }
 
+/** An owned book with the same title as a looked-up one, under another ISBN. */
+export interface SameTitle { isbn: string; title: string; publisher: string; year: string | number; edition: string }
+
 export interface NotesVersion { text: string; updated?: string }
 
 export interface Candidate {

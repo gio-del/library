@@ -5,6 +5,7 @@ const fsp = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { normalize } = require('./lib/isbn');
+const { fold, findSameTitle } = require('./lib/titles');
 const { createStore } = require('./lib/store');
 const { createNotes, MAX_TEXT } = require('./lib/notes');
 const { createWishlist } = require('./lib/wishlist');
@@ -298,7 +299,6 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
   }
 
   // Text search (ignoring accents and case) on title, authors and ISBN.
-  const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   function matches(book, q) {
     const hay = fold([book.title, ...(book.authors || []), book.isbn, book.series, book.location].join(' '));
     return fold(q).split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
@@ -560,10 +560,16 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
         return book ? send(res, 200, book) : send(res, 404, { error: 'Not found' });
       }
       // Preview from the sources for a book not in the library: no writes, never an error.
+      // `sameTitle` lists the owned books with that title under another ISBN.
       try {
         const found = await lookup(isbn, fetchFn);
-        return send(res, 200, found ? { isbn, title: found.title, authors: found.authors, genres: classify(found.subjects, { dewey: found.dewey, title: found.title }) } : { isbn, title: '', authors: [] });
-      } catch { return send(res, 200, { isbn, title: '', authors: [] }); }
+        if (found) {
+          const sameTitle = findSameTitle(await store.list(), { isbn, title: found.title, authors: found.authors })
+            .map((b) => ({ isbn: b.isbn, title: b.title, publisher: b.publisher || '', year: b.year || '', edition: b.edition || '' }));
+          return send(res, 200, { isbn, title: found.title, authors: found.authors, genres: classify(found.subjects, { dewey: found.dewey, title: found.title }), sameTitle });
+        }
+      } catch { /* same answer as not found */ }
+      return send(res, 200, { isbn, title: '', authors: [], sameTitle: [] });
     }
     const pt = keyRe('\\/api\\/books\\/').exec(p);
     if (req.method === 'PATCH' && pt) {

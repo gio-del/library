@@ -193,7 +193,7 @@ test('GET book and preview: present, equivalent ISBN-10, missing, invalid, witho
   const l = await call('GET', '/api/lookup/9780306406157', undefined, sid);
   assert.strictEqual((await l.json()).title, 'Titolo <b>');
   const miss = await call('GET', '/api/lookup/9781234567897', undefined, sid);
-  assert.deepStrictEqual(await miss.json(), { isbn: '9781234567897', title: '', authors: [] });
+  assert.deepStrictEqual(await miss.json(), { isbn: '9781234567897', title: '', authors: [], sameTitle: [] });
   assert.strictEqual(fs.readFileSync(file, 'utf8'), before);
   assert.strictEqual(fs.existsSync(path.join(dataDir, 'covers', '9780804429573.jpg')), false);
 });
@@ -1055,4 +1055,27 @@ test('POST /api/books/:key/isbn: a book without a cover takes the one of the wis
   const moved = (await (await call('POST', `/api/books/${book.isbn}/isbn`, { isbn: '9780306406157' }, c)).json()).book;
   assert.strictEqual(moved.cover, '9780306406157.jpg');
   assert.strictEqual(moved.coverSource, undefined);
+});
+
+test('lookup lists the owned books with the same title under another ISBN, without writing', async (t) => {
+  const found = { title: 'La città: invisibile!', authors: [{ key: '/authors/OL1A' }] };
+  const fetchFn = (url) => {
+    const u = String(url);
+    if (u.includes('/isbn/9780804429573.json')) return json(found);
+    if (u.includes('/authors/OL1A.json')) return json({ name: 'Italo Calvino' });
+    return new Response('', { status: 404 });
+  };
+  const { call, login, dataDir } = await start(t, fetchFn);
+  const sid = await login();
+  const add = async (book) => (await (await call('POST', '/api/books', { manual: true, force: true, ...book }, sid)).json()).book;
+  const owned = await add({ title: '  la CITTA  invisibile ', authors: ['Calvino, I.'], publisher: 'Einaudi', year: '1972', edition: 'First' });
+  const noAuthor = await add({ title: 'La città invisibile' });
+  await add({ title: 'La città invisibile', authors: ['Altra Persona'] });
+  await add({ title: 'La città invisibile: volume 2', authors: ['Italo Calvino'] });
+  const file = path.join(dataDir, 'books.json');
+  const before = fs.readFileSync(file, 'utf8');
+  const r = await (await call('GET', '/api/lookup/9780804429573', undefined, sid)).json();
+  assert.deepStrictEqual(r.sameTitle.map((b) => b.isbn).sort(), [owned.isbn, noAuthor.isbn].sort());
+  assert.deepStrictEqual(r.sameTitle.find((b) => b.isbn === owned.isbn), { isbn: owned.isbn, title: owned.title, publisher: 'Einaudi', year: owned.year, edition: 'First' });
+  assert.strictEqual(fs.readFileSync(file, 'utf8'), before);
 });

@@ -1,4 +1,4 @@
-import { groupLabel, amazonSearchUrl, findOtherEdition, sameWork, bookGenres, filterBooks, genreCounts, libraryStats, groupStarts, matchesQuery, isIncomplete, needsRetry, seriesCounts, languageCounts, publisherCounts, authorCounts, sortBooks, topAuthors, seriesSummary, missingInSeries } from '../lib/books';
+import { groupLabel, amazonSearchUrl, bookGenres, filterBooks, genreCounts, libraryStats, groupStarts, matchesQuery, isIncomplete, needsRetry, seriesCounts, languageCounts, publisherCounts, authorCounts, sortBooks, topAuthors, seriesSummary, missingInSeries } from '../lib/books';
 import { isbn10Of, looksLikeIsbn, validIsbn13 } from '../lib/isbn';
 import type { Book } from '../lib/types';
 
@@ -181,23 +181,7 @@ describe('sorting by reading and year', () => {
   });
 });
 
-describe('sameWork / findOtherEdition', () => {
-  const a = b({ isbn: '1', title: 'Il Nome della Rosa!', authors: ['Umberto Eco'] });
-  it('ignores case, accents and punctuation', () => {
-    expect(sameWork(a, b({ isbn: '2', title: 'il nome della rosa', authors: ['umberto eco'] }))).toBe(true);
-    expect(sameWork(b({ title: 'Perché?', authors: ['X'] }), b({ title: 'PERCHE', authors: ['x'] }))).toBe(true);
-  });
-  it('different or missing authors or empty title: no', () => {
-    expect(sameWork(a, b({ title: 'Il nome della rosa', authors: ['Altro Author'] }))).toBe(false);
-    expect(sameWork(b({ title: 'T', authors: [] }), b({ title: 'T', authors: [] }))).toBe(false);
-    expect(sameWork(b({ title: '', authors: ['A'] }), b({ title: '', authors: ['A'] }))).toBe(false);
-  });
-  it('finds another ISBN, not the same one', () => {
-    const t = b({ isbn: '2', title: 'il nome della rosa', authors: ['Umberto Eco'] });
-    expect(findOtherEdition([a], t)?.isbn).toBe('1');
-    expect(findOtherEdition([a], { ...t, isbn: '1' })).toBeUndefined();
-  });
-
+describe('authorCounts', () => {
   it('authorCounts groups authors ignoring case and accents and counts once per book', () => {
     const list = [
       { isbn: '1', title: 'A', authors: ['Jane Austen', 'jane austen'] },
