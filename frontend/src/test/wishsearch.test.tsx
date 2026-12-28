@@ -75,11 +75,11 @@ it.each([['exists', 'Already on your wishlist'], ['library', 'It is already in y
   expect(await screen.findByText(message)).toBeInTheDocument();
 });
 
-it('without a title no search starts', async () => {
+it('without title and author no search starts', async () => {
   const { calls } = server();
   open();
   await userEvent.click(await screen.findByRole('button', { name: 'Search for a book' }));
   await userEvent.click(screen.getByRole('button', { name: 'Search' }));
-  expect(screen.getByText('Write the title first')).toBeInTheDocument();
+  expect(screen.getByText('Write a title or an author')).toBeInTheDocument();
   expect(calls.some((c) => c.startsWith('GET /api/search'))).toBe(false);
 });

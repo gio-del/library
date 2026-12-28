@@ -73,7 +73,7 @@ Books:
 - `POST /api/books/lookup-failed`: repeats the lookup for all books with a 13-digit ISBN without data or cover; answers `{retried, found, books}`.
 - `POST /api/books/classify`: recomputes the genres of books not edited by hand; answers `{changed, books}`.
 - `GET /api/lookup/:isbn`: preview from the sources for an ISBN not in the library, without writing anything: `{isbn, title, authors, genres}`, with an empty title if not found.
-- `GET /api/search?title=…&author=…`: finds a book by title and optionally author, when the ISBN is missing, in parallel on Open Library, SBN and Google Books (with `GOOGLE_BOOKS_API_KEY` if set); results interleaved, without repeated ISBNs, at most 8; a failing source does not block the others. `title` is required, otherwise 400. Answers `{candidates, failed}`: `failed` lists the sources that did not answer (`openlibrary`, `sbn`, `googlebooks`), `[]` if all answered, even without results.
+- `GET /api/search?title=…&author=…`: finds a book by title, author or both, when the ISBN is missing, in parallel on Open Library, SBN and Google Books (with `GOOGLE_BOOKS_API_KEY` if set); results interleaved, without repeated ISBNs, at most 8; a failing source does not block the others. `title` or `author` is required, otherwise 400; without a title (books by an author) each title is listed once. Answers `{candidates, failed}`: `failed` lists the sources that did not answer (`openlibrary`, `sbn`, `googlebooks`), `[]` if all answered, even without results.
 - `POST /api/cover-read` (body: a JPEG, max 2 MB; answers `{title, subtitle, authors, publisher, language, confidence}`; only with `CLAUDE_BIN`).
 
 Export and import:
@@ -89,6 +89,8 @@ Notes, goal and wishlist:
 - `GET /api/wishlist`, `POST /api/wishlist {isbn, title?, authors?}`, `DELETE /api/wishlist/:isbn`: the list of books to buy, separate from the library, saved in `DATA_DIR/wishlist.json` with atomic write and `.bak` copy. `POST` looks up title, authors and cover (the optional `title` and `authors` are used where the sources give nothing), answers 201 `{status:'saved', item}`, 200 `{status:'exists', item}` if already on the wishlist and 409 if the ISBN is already in the library; `DELETE` answers 404 if not there.
 - `POST /api/wishlist/amazon {text}`: adds the book from an Amazon link, also inside a shared text: same answers as `POST`, 400 with a message if it is not an Amazon link or has no ISBN-10 (Kindle `B0…` codes have none), 502 if a short link does not open. The server contacts only `amzn.eu` and `amzn.to`, over https with a timeout, and reads only the redirect address.
 - `POST /api/wishlist/restore`: undoes the last removal. The server keeps in memory for 60 seconds the last removed wish with position and cover and puts it back as it was; answers `{item, index}`, 404 if there is nothing or it expired, 409 if meanwhile it is back on the wishlist or in the library. Adding the book with `POST /api/books` removes it from the wishlist.
+
+«More by this author» on a book page searches the same catalogues for that author (a book with several authors asks which one): the books you own or already wish for are marked, also in another edition, and the others are added with one tap. Nothing is looked up until you tap.
 
 Each wish has a «Search on Amazon» link (opens `amazon.it/s?k=<ISBN>` in a new tab; for manual codes it searches by title and authors; no call from the server, no affiliate code). Wishes stay out of statistics, filters and reading goal; JSON export and import include them.
 

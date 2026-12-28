@@ -1,4 +1,4 @@
-import { Pencil, Share2, Trash2 } from 'lucide-react';
+import { Pencil, Search, Share2, Trash2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api, putCover, toJpeg } from '../lib/api';
@@ -15,6 +15,7 @@ import { CoverPicker } from '../components/CoverPicker';
 import { Stars } from '../components/Stars';
 import { CoverViewer } from '../components/CoverViewer';
 import { Confirm } from '../components/Confirm';
+import { Sheet } from '../components/Sheet';
 import { MissingVolumes } from '../components/MissingVolumes';
 import { SubPage } from '../components/SubPage';
 import { useToast } from '../components/Toast';
@@ -69,6 +70,7 @@ export function BookDetail() {
   const [cat, setCat] = useState<string[]>([]);
   const [coverV, setCoverV] = useState(0);
   const [askDelete, setAskDelete] = useState(false);
+  const [pickAuthor, setPickAuthor] = useState(false);
   const [searching, setSearching] = useState(false);
   const [lookupMsg, setLookupMsg] = useState<{ text: string; error?: boolean } | null>(null);
   const lock = useLock();
@@ -218,6 +220,8 @@ export function BookDetail() {
     );
   }
 
+  const authors = authorsOf(book);
+  const moreBy = (author: string) => nav('/desideri', { state: { find: { title: '', author } } });
   const tool = 'flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl bg-lilac-soft px-2 text-sm font-medium text-title';
   return (
     <SubPage title={bookTitle(book)} fallback="/libreria">
@@ -236,6 +240,7 @@ export function BookDetail() {
         {needsRetry(book) && <Button variant="ghost" disabled={searching} aria-busy={searching} onClick={() => void again()}>{searching ? 'Searching…' : 'Look up the data again'}</Button>}
         {lookupMsg && <Msg text={lookupMsg.text} error={lookupMsg.error} />}
         <CoverPicker onPick={(f) => void changeCover(f)} />
+        {authors.length > 0 && <Button variant="ghost" onClick={() => (authors.length > 1 ? setPickAuthor(true) : moreBy(authors[0]))}><Search aria-hidden className="size-5" />More by this author</Button>}
         <Button variant="ghost" onClick={() => void shareText(bookTitle(book), bookShareText(book), toast, 'Cannot copy the text')}><Share2 aria-hidden className="size-5" />Share</Button>
         <div className="flex gap-2">
           <button type="button" className={tool} onClick={startEdit}><Pencil aria-hidden className="size-5" />Edit</button>
@@ -264,6 +269,11 @@ export function BookDetail() {
           ))}
         </dl>
       </div>
+      <Sheet open={pickAuthor} onOpenChange={setPickAuthor} title="Which author?">
+        <ul className="m-0 flex list-none flex-col gap-2 p-0">
+          {authors.map((a) => <li key={a}><Button variant="ghost" className="w-full py-2 [overflow-wrap:anywhere]" onClick={() => moreBy(a)}>{a}</Button></li>)}
+        </ul>
+      </Sheet>
       <Confirm open={askDelete} onOpenChange={setAskDelete} title="Delete the book?" action="Delete" danger onConfirm={() => void del()}>«{bookTitle(book)}» will be removed from the library.</Confirm>
     </SubPage>
   );

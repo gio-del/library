@@ -20,7 +20,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={value}>
       {children}
-      <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-50 flex justify-center">
+      <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-[60] flex justify-center">
         {t && (
           <div role={t.error ? 'alert' : undefined} className={cn('pointer-events-auto flex max-w-md items-center gap-2 rounded-xl px-4 py-1 text-sm font-medium text-white shadow-lg motion-safe:animate-[toast-in_.2s_ease-out]', t.error ? 'bg-ko' : 'bg-plum')}>
             <p className="py-2">{t.text}</p>

@@ -58,7 +58,7 @@ describe.each([360, 390])('missing volumes of a series at %i px', (w) => {
     expect(searches()).toEqual([`GET /api/search?${new URLSearchParams({ title: 'Narnia & co', author: 'C. S. Lewis' })}`]);
     await userEvent.keyboard('{Escape}');
     expect(screen.getByLabelText('Title')).toHaveValue('Narnia & co');
-    expect(screen.getByLabelText('Author (optional)')).toHaveValue('C. S. Lewis');
+    expect(screen.getByLabelText('Author')).toHaveValue('C. S. Lewis');
     expect(screen.getByLabelText('Paste the Amazon link')).toHaveValue('');
     expect(calls.some((c) => c.startsWith('POST'))).toBe(false);
   });

@@ -14,11 +14,13 @@ export function useSearch() {
   const [found, setFound] = useState<Candidate[] | null>(null);
   const [failed, setFailed] = useState<string[]>([]);
   const [err, setErr] = useState('');
+  const [query, setQuery] = useState({ title: '', author: '' });
   const running = useRef(false);
 
   async function run(title: string, author: string) {
-    if (running.current || !title.trim()) return;
+    if (running.current || (!title.trim() && !author.trim())) return;
     running.current = true;
+    setQuery({ title: title.trim(), author: author.trim() });
     setBusy(true);
     setErr('');
     setFound(null);
@@ -37,7 +39,7 @@ export function useSearch() {
     }
   }
 
-  return { open, setOpen, busy, found, failed, err, run };
+  return { open, setOpen, busy, found, failed, err, query, run };
 }
 
 type Props = {
@@ -48,20 +50,23 @@ type Props = {
   action?: string;
   // Why a result cannot be chosen; empty if it can.
   blocked?(c: Candidate): string;
+  title?: string;
+  // The sheet stays open after a choice, to make more than one.
+  keepOpen?: boolean;
 };
 
 // Sheet with the candidates of a search; closes on the choice.
-export function SearchResults({ search, emptyText, onPick, action, blocked }: Props) {
+export function SearchResults({ search, emptyText, onPick, action, blocked, title = 'Online results', keepOpen }: Props) {
   const { open, setOpen, busy, found, failed, err } = search;
   const missing = failed.map((f) => SOURCES[f] || f).join(', ');
 
   function choose(c: Candidate) {
-    setOpen(false);
+    if (!keepOpen) setOpen(false);
     onPick(c);
   }
 
   return (
-    <Sheet open={open} onOpenChange={setOpen} title="Online results">
+    <Sheet open={open} onOpenChange={setOpen} title={title}>
       {busy && <Msg text="Searching…" />}
       {err && <Msg error text={err} />}
       {found && !found.length && (failed.length
