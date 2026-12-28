@@ -189,13 +189,6 @@ export const todayIso = (d = new Date()) => `${d.getFullYear()}-${String(d.getMo
 // Comparison key: lowercase, without accents or punctuation, collapsed spaces.
 const workKey = (s: string | undefined) => norm(s || '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
-/** Same normalized title and same first author (both present). */
-export function sameWork(a: Partial<Book>, b: Partial<Book>): boolean {
-  const ta = workKey(a.title), tb = workKey(b.title);
-  const aa = workKey((a.authors || []).find(Boolean)), ab = workKey((b.authors || []).find(Boolean));
-  return !!ta && ta === tb && !!aa && aa === ab;
-}
-
 /** Same ISBN, or same title and an author in common: how a result of «More by this author» matches a book or a wish. */
 export function sameTitleBy(a: { isbn?: string; title?: string; authors?: string[] }, b: { isbn?: string; title?: string; authors?: string[] }): boolean {
   if (a.isbn && a.isbn === b.isbn) return true;
@@ -203,10 +196,6 @@ export function sameTitleBy(a: { isbn?: string; title?: string; authors?: string
   const authors = new Set((a.authors || []).map(workKey).filter(Boolean));
   return !!title && title === workKey(b.title) && (b.authors || []).some((x) => authors.has(workKey(x)));
 }
-
-/** A book already in the library with another ISBN that is the same work as the candidate. */
-export const findOtherEdition = (books: Book[], candidate: Partial<Book>): Book | undefined =>
-  books.find((b) => b.isbn !== candidate.isbn && sameWork(b, candidate));
 
 export type SortOrder = 'recent' | 'read' | 'year' | 'title' | 'author' | 'rating';
 

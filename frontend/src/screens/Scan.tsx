@@ -3,9 +3,9 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import { looksLikeIsbn } from '../lib/isbn';
-import { findOtherEdition, locationOf, norm } from '../lib/books';
+import { locationOf, norm } from '../lib/books';
 import { cn } from '../lib/cn';
-import type { Book, WishItem } from '../lib/types';
+import type { Book, SameTitle, WishItem } from '../lib/types';
 import { useBooks } from '../state/books';
 import { useInventory } from '../state/inventory';
 import { useToast } from '../components/Toast';
@@ -13,7 +13,7 @@ import { useScanner } from '../hooks/useScanner';
 import { Button, Cover, Input, Msg } from '../components/ui';
 import { InventorySummary } from '../components/InventorySummary';
 
-interface Verdict { yes: boolean; wish?: boolean; book: Partial<Book>; text: string; other?: Book }
+interface Verdict { yes: boolean; wish?: boolean; book: Partial<Book>; text: string }
 
 interface Result { book: Partial<Book> & { isbn: string }; wish?: boolean }
 
@@ -37,6 +37,8 @@ export function Scan() {
   const [err, setErr] = useState(false);
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [results, setResults] = useState<Result[]>([]);
+  // The owned copy of the last looked-up title, under another ISBN than the one checked.
+  const [owned, setOwned] = useState<{ isbn: string; copy: SameTitle } | null>(null);
   const [query, setQuery] = useState('');
   const [saving, setSaving] = useState(false);
   const seq = useRef(0);
@@ -58,6 +60,7 @@ export function Scan() {
   async function checkIsbn(isbn: string) {
     const my = ++seq.current;
     setResults([]);
+    setOwned(null);
     say('Checking…');
     try {
       const book = await api<Book>('GET', `/api/books/${encodeURIComponent(isbn)}`);
@@ -73,12 +76,15 @@ export function Scan() {
       const wished = await api<WishItem[]>('GET', '/api/wishlist').then((l) => l.find((w) => w.isbn === norm), () => undefined);
       if (my !== seq.current) return;
       buzz([80, 60, 80]);
-      if (wished) { show(false, wished, true); return; }
-      show(false, { isbn: norm });
-      api<Partial<Book>>('GET', `/api/lookup/${encodeURIComponent(norm)}`).then((f) => { if (my !== seq.current || !f.title) return;
-        const other = findOtherEdition(booksRef.current, f);
-        if (other) setVerdict({ yes: false, book: f, other, text: `You already have another edition: ${other.title} (ISBN ${other.isbn})` });
-        else show(false, f);
+      const pending: Verdict = wished
+        ? { yes: false, wish: true, book: wished, text: 'It is on your wishlist' }
+        : { yes: false, book: { isbn: norm }, text: 'You don’t have it: add it?' };
+      setVerdict(pending);
+      api<Partial<Book> & { sameTitle?: SameTitle[] }>('GET', `/api/lookup/${encodeURIComponent(norm)}`).then(({ sameTitle, ...found }) => {
+        if (my !== seq.current || !found.title) return;
+        if (sameTitle?.length) setOwned({ isbn: norm, copy: sameTitle[0] });
+        // a verdict already changed by a tap (added, wished) is not overwritten
+        if (!wished) setVerdict((v) => (v === pending ? { ...pending, book: found } : v));
       }).catch(() => {});
     }
   }
@@ -87,6 +93,7 @@ export function Scan() {
   async function searchText(q: string) {
     const my = ++seq.current;
     setVerdict(null);
+    setOwned(null);
     say('Searching…');
     try {
       // An unreadable wishlist must not prevent searching the library.
@@ -223,6 +230,7 @@ export function Scan() {
   }
 
   const book = verdict?.book;
+  const copy = verdict && !verdict.yes && owned && owned.isbn === book?.isbn ? owned.copy : null;
   const mixed = results.some((r) => r.wish);
   const Icon = verdict?.yes ? CircleCheck : CircleX;
   const LightIcon = scanner.torchOn ? Flashlight : FlashlightOff;
@@ -271,7 +279,7 @@ export function Scan() {
 
       {!inventory && verdict && book && (
         <article aria-live="polite" className={cn('rounded-2xl p-4 text-white shadow', verdict.yes ? 'bg-ok' : 'bg-ko')}>
-          <h2 className="m-0 flex items-center gap-2 text-2xl font-bold"><Icon aria-hidden className="size-7 shrink-0" />{verdict.text}</h2>
+          <h2 className="m-0 flex items-center gap-2 text-2xl font-bold"><Icon aria-hidden className="size-7 shrink-0" />{copy && !verdict.wish ? 'You don’t have this edition' : verdict.text}</h2>
           {(book.title || (book.authors || []).length > 0 || ((verdict.yes || verdict.wish) && book.cover)) && (
             <div className="mt-3 flex items-center gap-3">
               {(verdict.yes || verdict.wish) && book.cover && <Cover book={book} className="w-16 shrink-0" />}
@@ -281,8 +289,14 @@ export function Scan() {
               </div>
             </div>
           )}
-          {!verdict.yes && book.isbn && <Button variant="soft" className="mt-3 w-full" disabled={saving} onClick={() => void add()}>{verdict.wish ? 'I bought it' : verdict.other ? 'Add anyway' : 'Add to library'}</Button>}
-          {verdict.other && <Button variant="soft" className="mt-2 w-full" onClick={() => nav(`/libro/${verdict.other!.isbn}`)}>Open the one you have</Button>}
+          {copy && (
+            <div className="mt-3 rounded-xl bg-gold p-3 text-on-gold [overflow-wrap:anywhere]">
+              <p className="m-0 font-semibold">You already have this title in another edition</p>
+              <p className="m-0">{[copy.publisher, copy.year, copy.edition].filter(Boolean).join(' · ') || `ISBN ${copy.isbn}`}</p>
+              <Button variant="soft" className="mt-2 w-full" onClick={() => nav(`/libro/${copy.isbn}`)}>Open the one you have</Button>
+            </div>
+          )}
+          {!verdict.yes && book.isbn && <Button variant="soft" className="mt-3 w-full" disabled={saving} onClick={() => void add()}>{verdict.wish ? 'I bought it' : 'Add to library'}</Button>}
           {!verdict.yes && !verdict.wish && book.isbn && <Button variant="ghost" className="mt-2 w-full" disabled={saving} onClick={() => void wishFor()}><Heart aria-hidden className="size-5" />Add to wishlist</Button>}
           {verdict.yes && book.isbn && <Button variant="soft" className="mt-3 w-full" onClick={() => nav(`/libro/${book.isbn}`)}>Open book page</Button>}
         </article>
