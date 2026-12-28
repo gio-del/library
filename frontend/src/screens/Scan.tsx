@@ -292,7 +292,7 @@ export function Scan() {
           {copy && (
             <div className="mt-3 rounded-xl bg-gold p-3 text-on-gold [overflow-wrap:anywhere]">
               <p className="m-0 font-semibold">You already have this title in another edition</p>
-              <p className="m-0">{[copy.publisher, copy.year, copy.edition].filter(Boolean).join(' · ') || `ISBN ${copy.isbn}`}</p>
+              <p className="m-0">{[copy.publisher, copy.year, copy.edition].filter(Boolean).join(', ') || `ISBN ${copy.isbn}`}</p>
               <Button variant="soft" className="mt-2 w-full" onClick={() => nav(`/libro/${copy.isbn}`)}>Open the one you have</Button>
             </div>
           )}

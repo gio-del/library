@@ -958,7 +958,7 @@ describe('app', () => {
     open('/scansiona');
     await scan();
     expect(await screen.findByText(NOTICE)).toBeInTheDocument();
-    expect(screen.getByText('Penguin · 2003')).toBeInTheDocument();
+    expect(screen.getByText('Penguin, 2003')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'You don’t have this edition' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Open the one you have' }).className).toContain('min-h-11');
     expect(screen.getByRole('button', { name: 'Add to wishlist' })).toBeInTheDocument();
