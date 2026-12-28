@@ -1079,3 +1079,59 @@ test('lookup lists the owned books with the same title under another ISBN, witho
   assert.deepStrictEqual(r.sameTitle.find((b) => b.isbn === owned.isbn), { isbn: owned.isbn, title: owned.title, publisher: 'Einaudi', year: owned.year, edition: 'First' });
   assert.strictEqual(fs.readFileSync(file, 'utf8'), before);
 });
+
+const manualSources = (url) => (String(url).includes('/isbn/9780306406157.json')
+  ? json({ title: 'Catalogue title', authors: [{ key: '/authors/OL1A' }], publishers: ['Ed'], publish_date: '1999', subjects: ['Science fiction'] })
+  : fakeFetch(url));
+
+test('manual add with an ISBN: the sources fill the cover and genres, typed values stay', async (t) => {
+  const { call, login } = await start(t, manualSources);
+  const c = await login();
+  const typed = { manual: true, isbn: '9780306406157', title: 'My title', authors: ['Me'], publisher: 'Mine', year: '2001' };
+  const { book } = await (await call('POST', '/api/books', typed, c)).json();
+  assert.deepStrictEqual([book.title, book.authors, book.publisher, book.year], ['My title', ['Me'], 'Mine', '2001']);
+  assert.deepStrictEqual([book.cover, book.genres, book.manual, book.lookup], ['9780306406157.jpg', ['Fantascienza'], true, undefined]);
+  assert.deepStrictEqual(await (await call('GET', `/api/books/${book.isbn}`, null, c)).json(), book);
+});
+
+test('manual add with partial data: only what is empty is filled, a wish keeps its cover', async (t) => {
+  let online = true;
+  let covers = 0;
+  const { call, login, dataDir } = await start(t, (url) => {
+    if (String(url).includes('covers.openlibrary.org')) { covers++; return online ? new Response(Buffer.from([0xff, 0xd8, 0xff, covers, 0xff, 0xd9])) : new Response('', { status: 404 }); }
+    return manualSources(url);
+  });
+  const c = await login();
+  await call('POST', '/api/wishlist', { isbn: '9780306406157' }, c);
+  const file = path.join(dataDir, 'covers', '9780306406157.jpg');
+  const wishCover = fs.readFileSync(file);
+  const { book } = await (await call('POST', '/api/books', { manual: true, isbn: '9780306406157', title: 'Mine' }, c)).json();
+  assert.deepStrictEqual([book.title, book.authors, book.publisher, book.year, book.genres], ['Mine', ['Ada Rossi'], 'Ed', '1999', ['Fantascienza']]);
+  assert.deepStrictEqual(fs.readFileSync(file), wishCover);
+  assert.deepStrictEqual(await (await call('GET', '/api/wishlist', null, c)).json(), []);
+});
+
+test('manual add with all sources failing: saved, and it can be looked up again', async (t) => {
+  let online = false;
+  const { call, login } = await start(t, (url) => (online ? manualSources(url) : Promise.reject(new DOMException('timeout', 'TimeoutError'))));
+  const c = await login();
+  const r = await call('POST', '/api/books', { manual: true, isbn: '9780306406157', title: 'Alone' }, c);
+  assert.strictEqual(r.status, 201);
+  const { book } = await r.json();
+  assert.deepStrictEqual([book.title, book.cover, book.lookup], ['Alone', null, 'failed']);
+  online = true;
+  const again = (await (await call('POST', '/api/books/9780306406157/lookup', {}, c)).json()).book;
+  assert.deepStrictEqual([again.title, again.cover, again.genres, again.lookup], ['Alone', '9780306406157.jpg', ['Fantascienza'], undefined]);
+});
+
+test('adding the barcode gets the source genres, unless they were chosen by hand', async (t) => {
+  for (const manual of [false, true]) {
+    const { call, login } = await start(t, manualSources);
+    const c = await login();
+    const { book } = await (await call('POST', '/api/books', { manual: true, title: 'Bare', publisher: 'Mine' }, c)).json();
+    if (manual) await call('PATCH', `/api/books/${book.isbn}`, { genres: ['Poesia'] }, c);
+    const moved = (await (await call('POST', `/api/books/${book.isbn}/isbn`, { isbn: '9780306406157' }, c)).json()).book;
+    assert.deepStrictEqual([moved.genres, moved.publisher, moved.title], [manual ? ['Poesia'] : ['Fantascienza'], 'Mine', 'Bare']);
+    assert.deepStrictEqual(await (await call('GET', '/api/books/9780306406157', null, c)).json(), moved);
+  }
+});

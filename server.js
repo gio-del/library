@@ -248,7 +248,17 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
 
   const sameText = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 
-  // Book entered by hand: title required, ISBN optional; warns if title and authors already exist.
+  // Genres from the sources for a book that just got its ISBN; without subjects or Dewey (or an answer) the book stays as is.
+  async function sourceGenres(isbn) {
+    let found = null;
+    try { found = await lookup(isbn, fetchFn, { cover: false }); } catch { /* stays as is */ }
+    if (!found || !((found.subjects || []).length || found.dewey)) return null;
+    const subjects = found.subjects || [];
+    const dewey = found.dewey || '';
+    return store.update(isbn, (cur) => (cur.genresManual ? cur : { ...cur, subjects, dewey, genres: classify(subjects, { dewey, title: cur.title, description: cur.description }) }));
+  }
+
+  // Book entered by hand: title required, ISBN optional (with one, the sources fill the empty fields); warns if title and authors already exist.
   async function addManual(b) {
     const f = cleanFields(b);
     if (f.error) return { status: 400, body: { error: f.error } };
@@ -268,10 +278,16 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
       if (dup) return { status: 409, body: { status: 'duplicate', error: 'A book with the same title and author already exists', book: dup } };
     }
     const book = { isbn: isbn || `m${crypto.randomBytes(6).toString('hex')}`, title: '', authors: [], publisher: '', year: '', cover: null, read: false, manual: true, genres: classify([], { title: fields.title }), ...fields, added: new Date(now()).toISOString() };
-    if (isbn) await useWishCover(book, await wishlist.get(isbn).catch(wishFailed));
+    if (isbn) {
+      book.lookup = 'failed'; // until a source answers: retryBook then fills only the empty fields
+      await useWishCover(book, await wishlist.get(isbn).catch(wishFailed));
+    }
     if (!(await store.add(book))) return { status: 200, body: { status: 'exists', book: await store.get(book.isbn) } };
-    if (isbn) await wishlist.remove(isbn).catch(wishFailed);
-    return { status: 201, body: { status: 'saved', book } };
+    if (!isbn) return { status: 201, body: { status: 'saved', book } };
+    await wishlist.remove(isbn).catch(wishFailed);
+    // the book is already saved: a failed lookup must not turn into a failed save
+    const filled = await retryBook(isbn).catch((e) => { console.warn(`Lookup after manual add: ${e.message}`); return null; });
+    return { status: 201, body: { status: 'saved', book: filled ? filled.book : book } };
   }
 
   // A book added by hand gets its ISBN: same book under the new key, its cover file renamed with it.
@@ -313,7 +329,8 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
     if (r.exists) return { status: 409, body: { error: 'This ISBN is already in your library', book: r.exists } };
     if (oldCover) await fsp.rm(oldCover, { force: true }).catch((e) => console.warn(`Old cover not removed: ${e.message}`));
     await wishlist.remove(isbn).catch(wishFailed); // owned: no longer a wish
-    return { status: 200, body: { book: r.book } };
+    const withGenres = await sourceGenres(isbn).catch((e) => { console.warn(`Genres after adding the ISBN: ${e.message}`); return null; });
+    return { status: 200, body: { book: withGenres || r.book } };
   }
 
   // Text search (ignoring accents and case) on title, authors and ISBN.
