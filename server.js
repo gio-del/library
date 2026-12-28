@@ -587,7 +587,14 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
     const cover = keyRe('\\/covers\\/', '\\.jpg').exec(p);
     if (cover) {
       if (!auth.valid(token(req))) return send(res, 401, 'Sign-in required');
-      try { return send(res, 200, await fsp.readFile(path.join(coversDir, `${cover[1]}.jpg`)), { 'content-type': 'image/jpeg' }); } catch { return send(res, 404, 'Not found'); }
+      let img;
+      try { img = await fsp.readFile(path.join(coversDir, `${cover[1]}.jpg`)); } catch { return send(res, 404, 'Not found'); }
+      // The phone may keep covers, but asks every time (session check above): unchanged ones cost an empty 304.
+      const etag = `"${crypto.createHash('sha256').update(img).digest('base64url')}"`;
+      const extra = { 'cache-control': 'private, no-cache', etag };
+      const known = (req.headers['if-none-match'] || '').split(',').map((v) => v.trim().replace(/^W\//, ''));
+      if (known.includes(etag)) return send(res, 304, '', extra);
+      return send(res, 200, img, { ...extra, 'content-type': 'image/jpeg' });
     }
     // Login screen logo: the one in the data dir (personal, outside the repo) if present, otherwise the emblem.
     if (p === '/logo') {

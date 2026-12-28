@@ -46,6 +46,35 @@ test('API and covers without session: 401; status is public', async (t) => {
   }
 });
 
+test('covers: kept by the phone and revalidated with an ETag', async (t) => {
+  const { call, login, base } = await start(t);
+  const c = await login();
+  await call('POST', '/api/books', { isbn: '9780306406157' }, c);
+  const get = (etag, cookie = c) => fetch(`${base}/covers/9780306406157.jpg`, { headers: { ...(cookie ? { cookie } : {}), ...(etag ? { 'if-none-match': etag } : {}) } });
+  const first = await get();
+  const etag = first.headers.get('etag');
+  assert.strictEqual(first.status, 200);
+  assert.match(etag, /^"[\w-]+"$/);
+  assert.strictEqual(first.headers.get('cache-control'), 'private, no-cache');
+  for (const sent of [etag, `W/${etag}`, `"other", ${etag}`]) {
+    const same = await get(sent);
+    assert.strictEqual(same.status, 304, sent);
+    assert.strictEqual(same.headers.get('etag'), etag);
+    assert.strictEqual(same.headers.get('cache-control'), 'private, no-cache');
+    assert.strictEqual((await same.arrayBuffer()).byteLength, 0);
+  }
+  const signedOut = await get(etag, null);
+  assert.strictEqual(signedOut.status, 401);
+  assert.strictEqual(signedOut.headers.get('cache-control'), 'no-store');
+  const replaced = Buffer.from([0xff, 0xd8, 0xff, 0x00, 0xff, 0xd9]);
+  assert.strictEqual((await fetch(`${base}/api/books/9780306406157/cover`, { method: 'PUT', headers: { cookie: c, 'content-type': 'image/jpeg' }, body: replaced })).status, 200);
+  const after = await get(etag);
+  assert.strictEqual(after.status, 200);
+  assert.notStrictEqual(after.headers.get('etag'), etag);
+  assert.deepStrictEqual(Buffer.from(await after.arrayBuffer()), replaced);
+  assert.strictEqual((await call('GET', '/api/books', undefined, c)).headers.get('cache-control'), 'no-store');
+});
+
 test('login: wrong password 401, secure cookie, attempt limit, logout', async (t) => {
   const { call } = await start(t);
   const ok = await call('POST', '/api/login', { password: 'segreto' });

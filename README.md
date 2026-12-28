@@ -59,6 +59,8 @@ The «Wishlist» screen has the «Paste the Amazon link» field, which works on 
 
 Everything except the status and the login requires a session. Only the server contacts external sources: the phone talks to the app only.
 
+Covers (`GET /covers/<key>.jpg`) stay in the phone's private cache (`private, no-cache` with an `ETag`): it asks each time and gets an empty `304` while the image is unchanged.
+
 Session:
 
 - `GET /api/auth/status` (public), `POST /api/login`, `POST /api/logout`.
