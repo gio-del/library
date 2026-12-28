@@ -8,6 +8,7 @@ interface BooksValue {
   load(): Promise<void>;
   setAll(books: Book[]): void;
   upsert(book: Book): void;
+  replace(oldKey: string, book: Book): void; // the book changed key (it got its ISBN)
   upsertMany(books: Book[]): void;
   remove(isbn: string): void;
   bulk(isbns: string[], action: BulkAction, value?: string): Promise<BulkResult>;
@@ -28,6 +29,7 @@ export function BooksProvider({ children }: { children: ReactNode }) {
     setLoaded(true);
   }, []);
   const upsert = useCallback((b: Book) => setBooks((cur) => (cur.some((x) => x.isbn === b.isbn) ? cur.map((x) => (x.isbn === b.isbn ? b : x)) : [...cur, b])), []);
+  const replace = useCallback((oldKey: string, b: Book) => setBooks((cur) => cur.map((x) => (x.isbn === oldKey ? b : x))), []);
   const upsertMany = useCallback((list: Book[]) => setBooks((cur) => {
     const m = new Map(list.map((b) => [b.isbn, b]));
     return [...cur.map((x) => m.get(x.isbn) ?? x), ...list.filter((b) => !cur.some((x) => x.isbn === b.isbn))];
@@ -42,7 +44,7 @@ export function BooksProvider({ children }: { children: ReactNode }) {
     return { done: r.done, failed: r.failed, unchanged: r.unchanged };
   }, []);
 
-  const value = useMemo(() => ({ books, loaded, load, setAll: setBooks, upsert, upsertMany, remove, bulk }), [books, loaded, load, upsert, upsertMany, remove, bulk]);
+  const value = useMemo(() => ({ books, loaded, load, setAll: setBooks, upsert, replace, upsertMany, remove, bulk }), [books, loaded, load, upsert, replace, upsertMany, remove, bulk]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

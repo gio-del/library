@@ -165,3 +165,23 @@ test('addMissing: adds only the missing ISBNs in one write; update without a cha
   await s.update('1', (b) => b);
   assert.strictEqual(fs.readFileSync(`${file}.bak`, 'utf8'), before);
 });
+
+test('rekey moves a book to its ISBN, refuses a taken one and rolls back a failed save', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lib-rekey-'));
+  const store = createStore(dir);
+  await store.add({ isbn: 'm000000000001', title: 'Hand', notes: 'n' });
+  await store.add({ isbn: '9780141439518', title: 'Emma' });
+  assert.deepStrictEqual(await store.rekey('m000000000009', '9780306406157'), { missing: true });
+  assert.strictEqual((await store.rekey('m000000000001', '9780141439518')).exists.title, 'Emma');
+  // a folder in the way of the temporary file makes the save fail
+  const tmp = path.join(dir, `books.json.${process.pid}.tmp`);
+  fs.mkdirSync(tmp);
+  await assert.rejects(store.rekey('m000000000001', '9780306406157'));
+  assert.strictEqual((await store.get('m000000000001')).title, 'Hand');
+  assert.strictEqual(await store.get('9780306406157'), null);
+  fs.rmdirSync(tmp);
+  const { book } = await store.rekey('m000000000001', '9780306406157');
+  assert.deepStrictEqual(book, { isbn: '9780306406157', title: 'Hand', notes: 'n' });
+  assert.strictEqual(await store.get('m000000000001'), null);
+  assert.ok(JSON.parse(fs.readFileSync(path.join(dir, 'books.json.bak'), 'utf8')).some((b) => b.isbn === 'm000000000001'));
+});

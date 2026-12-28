@@ -21,6 +21,7 @@ export function useScanner(onCode: (isbn: string) => void, onError: (msg: string
   const stream = useRef<MediaStream | null>(null);
   const scanning = useRef(false);
   const starting = useRef(false);
+  const closed = useRef(0); // counts the stops
   const cb = useRef(onCode);
   const err = useRef(onError);
   cb.current = onCode;
@@ -32,6 +33,7 @@ export function useScanner(onCode: (isbn: string) => void, onError: (msg: string
   const switching = useRef<MediaStreamTrack | null>(null);
 
   const stop = useCallback(() => {
+    closed.current++;
     scanning.current = false;
     stream.current?.getTracks().forEach((t) => t.stop());
     stream.current = null;
@@ -44,11 +46,14 @@ export function useScanner(onCode: (isbn: string) => void, onError: (msg: string
 
   const open = useCallback(async () => {
     if (!navigator.mediaDevices) { err.current('This browser cannot use the camera: type the ISBN by hand.'); return; }
+    const before = closed.current;
     let detector: Detector;
     try { detector = await makeDetector(); } catch { err.current('Barcode reader not available: type the ISBN by hand.'); return; }
     try {
       stream.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } });
     } catch { err.current('Camera not available: type the ISBN by hand.'); return; }
+    // Closed while the camera was starting: switch it off.
+    if (closed.current !== before) { stream.current.getTracks().forEach((t) => t.stop()); stream.current = null; return; }
     try {
       const [track] = stream.current.getVideoTracks();
       await track.applyConstraints({ advanced: [{ focusMode: 'continuous' } as MediaTrackConstraintSet] });

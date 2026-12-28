@@ -1,5 +1,5 @@
-import { Pencil, Search, Share2, Trash2 } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { Pencil, ScanBarcode, Search, Share2, Trash2 } from 'lucide-react';
+import { startTransition, useEffect, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api, putCover, toJpeg } from '../lib/api';
 import { GENRES, authorsOf, genreLabel, languageLabel, MAX_GENRES, UNCLASSIFIED, bookGenres, bookShareText, bookTitle, hasIsbn, needsRetry, ratingOf, seriesNoOf, seriesSummary, missingInSeries, todayIso } from '../lib/books';
@@ -7,6 +7,8 @@ import { shareText } from '../lib/share';
 import { isbn10Of } from '../lib/isbn';
 import type { Book, Candidate } from '../lib/types';
 import { useBooks } from '../state/books';
+import { useInventory } from '../state/inventory';
+import { LinkBarcodeSheet } from '../components/LinkBarcodeSheet';
 import { useLock } from '../hooks/useLock';
 import { useAuth } from '../state/auth';
 import { fillFromRead, READ_LABELS, type CoverRead } from '../lib/coverRead';
@@ -58,7 +60,9 @@ export function BookDetail() {
   const nav = useNavigate();
   const loc = useLocation() as { state: { note?: string } | null };
   const { toast } = useToast();
-  const { books, loaded, load, upsert, upsertMany, remove } = useBooks();
+  const { books, loaded, load, upsert, replace, upsertMany, remove } = useBooks();
+  const [, setInventory] = useInventory();
+  const [linking, setLinking] = useState(false);
   const book = books.find((b) => b.isbn === isbn);
   const serie = book ? seriesSummary(books, book) : null;
   const missing = serie ? missingInSeries(books, serie.name) : [];
@@ -161,6 +165,19 @@ export function BookDetail() {
     });
   }
 
+  // The book moved to its ISBN: same page at the new address, so Back does not reach the old one.
+  function linked(next: Book) {
+    setInventory((v) => ({ ...v, ticked: v.ticked.map((k) => (k === isbn ? next.isbn : k)) }));
+    setLinking(false);
+    setLookupMsg(null);
+    // together: the page is never drawn with the old address and the book already moved
+    startTransition(() => {
+      replace(isbn, next);
+      nav(`/libro/${next.isbn}`, { replace: true });
+    });
+    toast('Barcode added');
+  }
+
   async function undo() {
     try { upsertMany((await api<{ books: Book[] }>('POST', '/api/books/restore')).books); toast('Book restored'); } catch (e) { toast((e as Error).message, true); }
   }
@@ -239,6 +256,7 @@ export function BookDetail() {
         )}
         {needsRetry(book) && <Button variant="ghost" disabled={searching} aria-busy={searching} onClick={() => void again()}>{searching ? 'Searching…' : 'Look up the data again'}</Button>}
         {lookupMsg && <Msg text={lookupMsg.text} error={lookupMsg.error} />}
+        {isbn.startsWith('m') && <Button variant="ghost" onClick={() => setLinking(true)}><ScanBarcode aria-hidden className="size-5" />Add its barcode</Button>}
         <CoverPicker onPick={(f) => void changeCover(f)} />
         {authors.length > 0 && <Button variant="ghost" onClick={() => (authors.length > 1 ? setPickAuthor(true) : moreBy(authors[0]))}><Search aria-hidden className="size-5" />More by this author</Button>}
         <Button variant="ghost" onClick={() => void shareText(bookTitle(book), bookShareText(book), toast, 'Cannot copy the text')}><Share2 aria-hidden className="size-5" />Share</Button>
@@ -269,6 +287,7 @@ export function BookDetail() {
           ))}
         </dl>
       </div>
+      <LinkBarcodeSheet open={linking} onOpenChange={setLinking} bookKey={isbn} books={books} onLinked={linked} onLeave={() => { setLinking(false); setLookupMsg(null); }} />
       <Sheet open={pickAuthor} onOpenChange={setPickAuthor} title="Which author?">
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {authors.map((a) => <li key={a}><Button variant="ghost" className="w-full py-2 [overflow-wrap:anywhere]" onClick={() => moreBy(a)}>{a}</Button></li>)}
