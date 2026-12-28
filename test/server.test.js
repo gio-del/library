@@ -994,3 +994,65 @@ test('import of a covers file: one write of books.json, .bak is the file before 
   assert.strictEqual(writes.n, 1);
   assert.strictEqual(fs.readFileSync(`${file}.bak`, 'utf8'), before);
 });
+
+test('POST /api/books/:key/isbn: moves a hand-added book to its ISBN with all fields and the cover', async (t) => {
+  const { call, login, dataDir, base } = await start(t);
+  const c = await login();
+  const covers = path.join(dataDir, 'covers');
+  const { item } = await (await call('POST', '/api/wishlist', { isbn: '9780306406157' }, c)).json();
+  assert.ok(item.cover);
+  const { book } = await (await call('POST', '/api/books', { manual: true, title: 'My copy', notes: 'gift', location: 'Hall' }, c)).json();
+  const mine = Buffer.from([0xff, 0xd8, 0xff, 0x01, 0xff, 0xd9]);
+  await fetch(`${base}/api/books/${book.isbn}/cover`, { method: 'PUT', headers: { cookie: c }, body: mine });
+  const before = (await (await call('PATCH', `/api/books/${book.isbn}`, { read: true, rating: 4, readAt: '2020-05-01' }, c)).json()).book;
+  const url = `/api/books/${book.isbn}/isbn`;
+  assert.strictEqual((await call('POST', url, { isbn: '9780306406157' })).status, 401);
+  assert.strictEqual((await call('POST', url, { isbn: '9780306406158' }, c)).status, 400);
+  assert.strictEqual((await call('POST', url, {}, c)).status, 400);
+
+  // a failed save leaves the book, its cover and the wish's cover as they were
+  const tmp = path.join(dataDir, `books.json.${process.pid}.tmp`);
+  fs.mkdirSync(tmp);
+  const wishImage = fs.readFileSync(path.join(covers, '9780306406157.jpg'));
+  assert.strictEqual((await call('POST', url, { isbn: '9780306406157' }, c)).status, 500);
+  fs.rmdirSync(tmp);
+  assert.deepStrictEqual((await (await call('GET', `/api/books/${book.isbn}`, null, c)).json()), before);
+  assert.deepStrictEqual(fs.readFileSync(path.join(covers, `${book.isbn}.jpg`)), mine);
+  assert.deepStrictEqual(fs.readFileSync(path.join(covers, '9780306406157.jpg')), wishImage);
+
+  const r = await call('POST', url, { isbn: '0-306-40615-2' }, c);
+  assert.strictEqual(r.status, 200);
+  const moved = (await r.json()).book;
+  assert.deepStrictEqual(moved, { ...before, isbn: '9780306406157', cover: '9780306406157.jpg', coverSource: 'user', lookup: 'failed' });
+  assert.deepStrictEqual(fs.readFileSync(path.join(covers, '9780306406157.jpg')), mine);
+  assert.ok(!fs.existsSync(path.join(covers, `${book.isbn}.jpg`)));
+  assert.strictEqual((await call('GET', `/api/books/${book.isbn}`, null, c)).status, 404);
+  assert.strictEqual((await call('GET', '/api/books/9780306406157', null, c)).status, 200);
+  assert.deepStrictEqual(await (await call('GET', '/api/wishlist', null, c)).json(), []);
+  assert.strictEqual((await call('POST', url, { isbn: '9780306406157' }, c)).status, 404);
+  assert.strictEqual((await call('POST', '/api/books/9780306406157/isbn', { isbn: '9780141439518' }, c)).status, 404);
+
+  // «Look up the data again» fills only the empty fields and keeps the cover
+  const again = (await (await call('POST', '/api/books/9780306406157/lookup', {}, c)).json()).book;
+  assert.strictEqual(again.title, 'My copy');
+  assert.deepStrictEqual(again.authors, ['Ada Rossi']);
+  assert.strictEqual(again.publisher, 'Ed');
+  assert.deepStrictEqual(fs.readFileSync(path.join(covers, '9780306406157.jpg')), mine);
+
+  // an ISBN already in the library: 409 with that book, nothing changes
+  const { book: other } = await (await call('POST', '/api/books', { manual: true, title: 'Second' }, c)).json();
+  const dup = await call('POST', `/api/books/${other.isbn}/isbn`, { isbn: '9780306406157' }, c);
+  assert.strictEqual(dup.status, 409);
+  assert.strictEqual((await dup.json()).book.title, 'My copy');
+  assert.deepStrictEqual(await (await call('GET', `/api/books/${other.isbn}`, null, c)).json(), other);
+});
+
+test('POST /api/books/:key/isbn: a book without a cover takes the one of the wish, not marked as the user’s', async (t) => {
+  const { call, login } = await start(t);
+  const c = await login();
+  await call('POST', '/api/wishlist', { isbn: '9780306406157' }, c);
+  const { book } = await (await call('POST', '/api/books', { manual: true, title: 'Bare' }, c)).json();
+  const moved = (await (await call('POST', `/api/books/${book.isbn}/isbn`, { isbn: '9780306406157' }, c)).json()).book;
+  assert.strictEqual(moved.cover, '9780306406157.jpg');
+  assert.strictEqual(moved.coverSource, undefined);
+});

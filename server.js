@@ -255,6 +255,48 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
     return { status: 201, body: { status: 'saved', book } };
   }
 
+  // A book added by hand gets its ISBN: same book under the new key, its cover file renamed with it.
+  async function linkIsbn(key, isbn) {
+    const wish = await wishlist.get(isbn).catch(wishFailed);
+    const target = path.join(coversDir, `${isbn}.jpg`);
+    let oldCover = null; // removed only after the book is saved
+    let undoCopy = null; // puts the destination file back as it was if the save fails
+    let r;
+    try {
+      r = await store.rekey(key, isbn, async (cur) => {
+        const next = { ...cur, isbn };
+        // «Look up the data again» asks the sources only for books marked this way, and fills only the empty fields.
+        if (!(next.authors || []).length || !next.publisher || !next.year) next.lookup = 'failed';
+        if (cur.cover) {
+          const source = path.join(coversDir, cur.cover);
+          const img = await fsp.readFile(source).catch((e) => { if (e.code === 'ENOENT') return null; throw e; });
+          if (img) {
+            const before = await fsp.readFile(target).catch((e) => { if (e.code === 'ENOENT') return null; throw e; });
+            await fsp.writeFile(`${target}.tmp`, img, { mode: 0o600 });
+            await fsp.rename(`${target}.tmp`, target);
+            undoCopy = () => (before ? fsp.writeFile(target, before, { mode: 0o600 }) : fsp.rm(target, { force: true }));
+            oldCover = source;
+            next.cover = `${isbn}.jpg`;
+            next.coverSource = 'user'; // cannot be fetched online for sure: stays in the covers backup
+          } else {
+            next.cover = null;
+            delete next.coverSource;
+          }
+        }
+        await useWishCover(next, wish);
+        return next;
+      });
+    } catch (e) {
+      if (undoCopy) await undoCopy().catch((err) => console.warn(`Cover not put back: ${err.message}`));
+      throw e;
+    }
+    if (r.missing) return { status: 404, body: { error: 'Not found' } };
+    if (r.exists) return { status: 409, body: { error: 'This ISBN is already in your library', book: r.exists } };
+    if (oldCover) await fsp.rm(oldCover, { force: true }).catch((e) => console.warn(`Old cover not removed: ${e.message}`));
+    await wishlist.remove(isbn).catch(wishFailed); // owned: no longer a wish
+    return { status: 200, body: { book: r.book } };
+  }
+
   // Text search (ignoring accents and case) on title, authors and ISBN.
   const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   function matches(book, q) {
@@ -488,6 +530,13 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
       if (r.removed.length) await rememberDeleted(r.removed);
       const done = r.updated.length + r.removed.length;
       return send(res, 200, { updated: r.updated.map((x) => x.isbn), removed: r.removed.map((x) => x.isbn), books: r.updated, done, failed: r.missing.length, unchanged: r.skipped.length });
+    }
+    const link = /^\/api\/books\/(m[0-9a-f]{12})\/isbn$/.exec(p); // only books without an ISBN
+    if (req.method === 'POST' && link) {
+      const isbn = normalize((await readJson(req)).isbn);
+      if (!isbn) return send(res, 400, { error: 'Invalid ISBN' });
+      const r = await linkIsbn(link[1], isbn);
+      return send(res, r.status, r.body);
     }
     const lk = /^\/api\/books\/(\d{13})\/lookup$/.exec(p); // only with an ISBN
     if (req.method === 'POST' && lk) {

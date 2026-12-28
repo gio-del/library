@@ -2,9 +2,11 @@ import type { CoverRead } from './coverRead';
 
 export class ApiError extends Error {
   status: number;
-  constructor(message: string, status: number) {
+  data: unknown; // the body of the error answer
+  constructor(message: string, status: number, data?: unknown) {
     super(message);
     this.status = status;
+    this.data = data;
   }
 }
 
@@ -14,7 +16,7 @@ export function setUnauthorizedHandler(fn: () => void) { onUnauthorized = fn; }
 async function parse(res: Response, url: string) {
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && url !== '/api/login') onUnauthorized();
-  if (!res.ok) throw new ApiError((data as { error?: string }).error || 'Error', res.status);
+  if (!res.ok) throw new ApiError((data as { error?: string }).error || 'Error', res.status, data);
   return data;
 }
 
