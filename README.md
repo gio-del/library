@@ -16,7 +16,7 @@ Then open `http://127.0.0.1:8080`. The browser requires HTTPS for the camera (pu
 |---|---|---|
 | `LISTEN_HOST` | `127.0.0.1` | listening address (never `0.0.0.0` by default) |
 | `PORT` | `8080` | port |
-| `DATA_DIR` | `./data` | `books.json`, `sessions.json` (sign-in sessions, only the SHA-256 hash of the tokens, mode 0600: they survive a restart), `covers/` and, if you like, `logo.png` or `logo.jpg` (your logo on the sign-in screen; without it, the app's emblem) |
+| `DATA_DIR` | `./data` | `books.json`, `sessions.json` (sign-in sessions, only the SHA-256 hash of the tokens and a salted scrypt fingerprint of user and password, mode 0600: they survive a restart, but changing `AUTH_USER` or the password signs out every device; sessions saved by earlier versions are dropped once, so sign in again after the update), `covers/` and, if you like, `logo.png` or `logo.jpg` (your logo on the sign-in screen; without it, the app's emblem) |
 | `AUTH_USER` | `library` | login user |
 | `AUTH_PASSWORD` / `AUTH_PASSWORD_FILE` | required | password, or file containing it; without it the server does not start |
 | `GOOGLE_BOOKS_API_KEY` | unset | Google Books API key, optional: without it the shared daily quota often runs out and Google answers 429 (outcome `error`); with a key the quota is higher |
