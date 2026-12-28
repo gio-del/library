@@ -62,7 +62,7 @@ function Body({ bookKey, books, onLinked, onLeave }: Props) {
       </div>
       <form onSubmit={(e) => void submit(e)} noValidate>
         <Field label="ISBN" error={error}><Input value={value} autoComplete="off" onChange={(e) => { setValue(e.target.value); fail(''); }} /></Field>
-        {other && <Link to={`/libro/${other.isbn}`} onClick={onLeave} className="mb-3 flex min-h-11 items-center text-title underline underline-offset-4 [overflow-wrap:anywhere]">Open «{bookTitle(other)}»</Link>}
+        {other && <Link to={`/libro/${other.isbn}`} onClick={onLeave} className="mb-3 flex min-h-11 items-center text-title underline underline-offset-4 [overflow-wrap:anywhere]"><span className="line-clamp-2 min-w-0">Open «{bookTitle(other)}»</span></Link>}
         <Button type="submit" className="w-full" disabled={busy}>Add this ISBN</Button>
       </form>
     </div>
