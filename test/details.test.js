@@ -40,8 +40,8 @@ test('a scanned book is saved with language and pages', async (t) => {
 test('existing books: filled in one go, typed values kept, a failing source does not stop the others', async (t) => {
   const { state, call } = await start(t);
   state.down = true;
-  await call('POST', '/api/books', { manual: true, isbn: A, title: 'A' });
-  await call('POST', '/api/books', { manual: true, isbn: B, title: 'B', language: 'Latino' });
+  // imported books: saved without ever asking the sources
+  await call('POST', '/api/books/import', [{ isbn: A, title: 'A' }, { isbn: B, title: 'B', language: 'Latino' }]);
   state.full = true;
   await call('POST', '/api/books/lookup-failed');
   let a = await call('GET', `/api/books/${A}`);
