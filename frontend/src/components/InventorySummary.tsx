@@ -1,5 +1,5 @@
 import { ArrowRightLeft, CircleCheck, CircleHelp, CircleX, MapPin, RotateCcw } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { locationCounts, locationOf, norm } from '../lib/books';
 import type { Book } from '../lib/types';
@@ -9,6 +9,10 @@ import { Confirm } from './Confirm';
 interface Props {
   books: Book[];
   seen: string[];
+  /** Books marked by hand, without a scan. */
+  ticked: string[];
+  onTick: (isbn: string) => void;
+  onUntick: (isbn: string) => void;
   /** The location being checked; '' is the whole library. */
   location: string;
   onLocation: (location: string) => void;
@@ -20,6 +24,9 @@ interface Props {
 }
 
 const label = (b: Book) => [b.title || b.isbn, (b.authors || []).join(', ')].filter(Boolean).join(' — ');
+
+// The row leaves the list at the first tap, so the second tap of a double tap would hit the row that took its place.
+const once = (action: () => void) => (e: MouseEvent) => { if (e.detail <= 1) action(); };
 
 // Option value for «New location…»: locations are trimmed, so none can start with a space.
 const NEW = ' new';
@@ -50,9 +57,10 @@ function LocationPicker({ books, location, onLocation }: Pick<Props, 'books' | '
 }
 
 // Inventory summary: computed from the library and the ISBNs seen in this session.
-export function InventorySummary({ books, seen, location, onLocation, moving, onMove, adding, onAdd, onStartOver }: Props) {
+export function InventorySummary({ books, seen, ticked, onTick, onUntick, location, onLocation, moving, onMove, adding, onAdd, onStartOver }: Props) {
   const [ask, setAsk] = useState(false);
-  const seenSet = new Set(seen);
+  const scanned = new Set(seen);
+  const seenSet = new Set([...seen, ...ticked]);
   const owned = new Set(books.map((b) => b.isbn));
   const here = (b: Book) => !location || norm(locationOf(b)) === norm(location);
   const expected = books.filter(here);
@@ -65,10 +73,10 @@ export function InventorySummary({ books, seen, location, onLocation, moving, on
       <LocationPicker books={books} location={location} onLocation={onLocation} />
       <div className="flex items-center gap-2">
         <h2 className="m-0 min-w-0 flex-1 text-xl font-bold">Seen {found.length} of {expected.length}</h2>
-        <Button variant="ghost" className="shrink-0" disabled={seen.length === 0} onClick={() => setAsk(true)}><RotateCcw aria-hidden className="size-5" />Start over</Button>
+        <Button variant="ghost" className="shrink-0" disabled={seen.length === 0 && ticked.length === 0} onClick={() => setAsk(true)}><RotateCcw aria-hidden className="size-5" />Start over</Button>
       </div>
       <Confirm open={ask} onOpenChange={setAsk} title="Start over?" action="Start over" onConfirm={onStartOver} danger>
-        The list of scanned books will be emptied. Your library does not change.
+        The list of seen books will be emptied. Your library does not change.
       </Confirm>
       {unknown.length > 0 && (
         <section aria-label="Not in library" className="flex flex-col gap-2">
@@ -107,7 +115,10 @@ export function InventorySummary({ books, seen, location, onLocation, moving, on
         {missing.length === 0 ? <p className="m-0">{expected.length ? 'None: you have seen them all.' : 'No books here yet: scan them, then move them here.'}</p> : (
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
             {missing.map((b) => (
-              <li key={b.isbn}><Link to={`/libro/${b.isbn}`} className="flex min-h-11 items-center [overflow-wrap:anywhere] text-title underline underline-offset-4">{label(b)}</Link></li>
+              <li key={b.isbn} className="flex items-center gap-2">
+                <Link to={`/libro/${b.isbn}`} className="flex min-h-11 min-w-0 flex-1 items-center [overflow-wrap:anywhere] text-title underline underline-offset-4">{label(b)}</Link>
+                <Button variant="ghost" className="shrink-0" aria-label={`It's here: ${b.title || b.isbn}`} onClick={once(() => onTick(b.isbn))}>It's here</Button>
+              </li>
             ))}
           </ul>
         )}
@@ -116,8 +127,13 @@ export function InventorySummary({ books, seen, location, onLocation, moving, on
       {found.length > 0 && (
         <section aria-label="Seen" className="flex flex-col gap-2">
           <h3 className="m-0 flex items-center gap-2 text-lg font-semibold"><CircleCheck aria-hidden className="size-5" />Seen ({found.length})</h3>
-          <ul className="m-0 flex list-none flex-col gap-1 p-0">
-            {found.map((b) => <li key={b.isbn} className="[overflow-wrap:anywhere]">{label(b)}</li>)}
+          <ul className="m-0 flex list-none flex-col gap-2 p-0">
+            {found.map((b) => (
+              <li key={b.isbn} className="flex items-center gap-2">
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{label(b)}</span>
+                {!scanned.has(b.isbn) && <Button variant="ghost" className="shrink-0" aria-label={`Undo: ${b.title || b.isbn}`} onClick={once(() => onUntick(b.isbn))}>Undo</Button>}
+              </li>
+            ))}
           </ul>
         </section>
       )}

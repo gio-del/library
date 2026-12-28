@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { App } from '../App';
@@ -10,6 +10,9 @@ const C = '9788893420938';
 let queue: string[] = [];
 vi.mock('../lib/zxing', () => ({ createDetector: () => ({ detect: async () => (queue.length ? [{ rawValue: queue.shift() }] : []) }) }));
 
+const M = 'm0123456789';
+const LONG = 'Supercalifragilisticexpialidocious'.repeat(4);
+let books: object[];
 const BOOKS = [
   { isbn: A, title: 'Mansfield Park', authors: ['Jane Austen'] },
   { isbn: B, title: 'Emma', authors: ['Jane Austen'] },
@@ -23,7 +26,7 @@ function server() {
     calls.push(key);
     const ok = (b: unknown) => new Response(JSON.stringify(b));
     if (key === 'GET /api/auth/status') return ok({ authenticated: true });
-    if (key === 'GET /api/books') return ok(BOOKS);
+    if (key === 'GET /api/books') return ok(books);
     if (key === 'POST /api/logout') return ok({});
     return new Response(JSON.stringify({ error: 'Not found' }), { status: 404 });
   }));
@@ -31,6 +34,7 @@ function server() {
 }
 
 beforeEach(() => {
+  books = BOOKS;
   const t = { stop: vi.fn(), applyConstraints: vi.fn(async () => {}) };
   Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: vi.fn(async () => ({ getTracks: () => [t], getVideoTracks: () => [t] })) } });
   HTMLMediaElement.prototype.play = vi.fn(async () => {});
@@ -46,11 +50,12 @@ afterEach(() => {
 const open = () => render(<MemoryRouter initialEntries={['/scansiona']}><AuthProvider><App /></AuthProvider></MemoryRouter>);
 const inventorySwitch = () => screen.findByRole('switch', { name: 'Inventory' });
 
-async function scanTwo() {
+const scanTwo = () => scanTwoOf(3);
+async function scanTwoOf(total: number) {
   await userEvent.click(await inventorySwitch());
   queue = [A, B, A];
   await userEvent.click(screen.getByRole('button', { name: 'Open the camera' }));
-  expect(await screen.findByText('Seen 2 of 3', undefined, { timeout: 3000 })).toBeInTheDocument();
+  expect(await screen.findByText(`Seen 2 of ${total}`, undefined, { timeout: 3000 })).toBeInTheDocument();
 }
 
 async function expectKept() {
@@ -102,6 +107,61 @@ describe.each([360, 390])('inventory session at %i px', (w) => {
     expect(screen.getByRole('button', { name: 'Start over' })).toBeDisabled();
     expect(calls.filter((c) => !c.startsWith('GET'))).toEqual([]);
   });
+});
+
+describe.each([360, 390])('ticking by hand at %i px', (w) => {
+  beforeEach(() => { window.innerWidth = w; books = [...BOOKS, { isbn: M, title: LONG, authors: [] }]; });
+  const section = (name: string) => within(screen.getByRole('region', { name }));
+
+  it('moves a book to «Seen» once, keeps it after a reload and can undo it', async () => {
+    const calls = server();
+    const view = open();
+    await userEvent.click(await inventorySwitch());
+    const here = await screen.findByRole('button', { name: `It's here: ${LONG}` });
+    expect(here.className).toContain('min-h-11');
+    expect(screen.getByRole('link', { name: LONG }).className).toContain('[overflow-wrap:anywhere]');
+    await userEvent.dblClick(here);
+    expect(screen.getByText('Seen 1 of 4')).toBeInTheDocument();
+
+    // the second tap of a double tap lands on the row that moved up: it is ignored
+    fireEvent.click(screen.getByRole('button', { name: "It's here: Emma" }), { detail: 2 });
+    expect(screen.getByText('Seen 1 of 4')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: "It's here: Emma" }));
+    expect(screen.getByText('Seen 2 of 4')).toBeInTheDocument();
+    expect(JSON.parse(sessionStorage.getItem('library.inventory')!).ticked).toEqual([M, B]);
+
+    view.unmount();
+    open();
+    expect(await screen.findByText('Seen 2 of 4')).toBeInTheDocument();
+    await userEvent.dblClick(section('Seen').getByRole('button', { name: `Undo: ${LONG}` }));
+    expect(screen.getByText('Seen 1 of 4')).toBeInTheDocument();
+    expect(section('Not seen').getByRole('button', { name: `It's here: ${LONG}` })).toBeInTheDocument();
+    expect(calls.filter((c) => !c.startsWith('GET'))).toEqual([]);
+  });
+
+  it('gives scanned books no «Undo», and «Start over» clears the ticks', async () => {
+    server();
+    open();
+    await scanTwoOf(4);
+    // the fake camera still has a barcode queued: close it, or it is read after «Start over»
+    await userEvent.click(screen.getByRole('button', { name: 'Close the camera' }));
+    expect(screen.queryByRole('button', { name: /^Undo/ })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: `It's here: ${LONG}` }));
+    expect(screen.getByText('Seen 3 of 4')).toBeInTheDocument();
+    expect(section('Seen').getAllByRole('button', { name: /^Undo/ })).toHaveLength(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Start over' }));
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Start over' }));
+    expect(await screen.findByText('Seen 0 of 4')).toBeInTheDocument();
+  });
+});
+
+it('reads a session saved before the hand ticks', async () => {
+  sessionStorage.setItem('library.inventory', JSON.stringify({ on: true, seen: [A], location: '' }));
+  server();
+  open();
+  expect(await screen.findByText('Seen 1 of 3')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: "It's here: Emma" }));
+  expect(screen.getByText('Seen 2 of 3')).toBeInTheDocument();
 });
 
 it('sign out clears the session', async () => {

@@ -46,7 +46,7 @@ export function Scan() {
   const [added, setAdded] = useState<Book[]>([]);
   const [count, setCount] = useState(0);
   const handled = useRef(new Set<string>());
-  const [{ on: inventory, seen, location }, setInventory] = useInventory();
+  const [{ on: inventory, seen, ticked, location }, setInventory] = useInventory();
   const inventoryRef = useRef(inventory);
   inventoryRef.current = inventory;
   const [addingInv, setAddingInv] = useState<string | null>(null);
@@ -131,6 +131,14 @@ export function Scan() {
     const isbn = raw.replace(/[\s-]/g, '');
     setInventory((v) => (v.seen.includes(isbn) ? v : { ...v, seen: [...v.seen, isbn] }));
     buzz(60);
+  }
+
+  // A book that can't be scanned (no barcode, damaged, added by hand) is ticked by hand; also only here.
+  function tick(key: string) {
+    setInventory((v) => (v.ticked.includes(key) ? v : { ...v, ticked: [...v.ticked, key] }));
+  }
+  function untick(key: string) {
+    setInventory((v) => ({ ...v, ticked: v.ticked.filter((k) => k !== key) }));
   }
 
   async function addInventory(isbn: string) {
@@ -246,7 +254,7 @@ export function Scan() {
       </label>
       {/* without the library every seen book would look unknown */}
       {inventory && (loaded
-        ? <InventorySummary books={books} seen={seen} location={location} onLocation={pickLocation} moving={moving} onMove={(l) => void moveHere(l)} adding={addingInv} onAdd={(i) => void addInventory(i)} onStartOver={() => setInventory((v) => ({ ...v, seen: [] }))} />
+        ? <InventorySummary books={books} seen={seen} ticked={ticked} onTick={tick} onUntick={untick} location={location} onLocation={pickLocation} moving={moving} onMove={(l) => void moveHere(l)} adding={addingInv} onAdd={(i) => void addInventory(i)} onStartOver={() => setInventory((v) => ({ ...v, seen: [], ticked: [] }))} />
         : <Msg text={loadError || 'Loading your library…'} error={Boolean(loadError)} />)}
       {continuous && count > 0 && <p aria-live="polite" className="m-0 font-semibold">{count} added</p>}
       {continuous && added.length > 0 && (

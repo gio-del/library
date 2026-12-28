@@ -1,19 +1,21 @@
 import { useState } from 'react';
 
-// Inventory session (mode on/off, the location being checked and the ISBNs seen): it survives changing screen and reloading,
+// Inventory session (mode on/off, the location being checked, the ISBNs seen and the books ticked by hand): it survives changing screen and reloading,
 // until «Start over» or sign out. Only in this browser tab, never on the server.
 // location '' means the whole library.
-export interface Inventory { on: boolean; seen: string[]; location: string }
+// seen: read by the camera; ticked: marked «It's here» by hand, kept apart so only those can be undone.
+export interface Inventory { on: boolean; seen: string[]; ticked: string[]; location: string }
 
 const KEY = 'library.inventory';
-const empty: Inventory = { on: false, seen: [], location: '' };
+const strings = (v: unknown) => (Array.isArray(v) ? v.filter((i): i is string => typeof i === 'string') : []);
+const empty: Inventory = { on: false, seen: [], ticked: [], location: '' };
 let memory: Inventory | null = null; // used only when sessionStorage refuses
 
 function read(): Inventory {
   if (memory) return memory;
   try {
     const v = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as Partial<Inventory> | null;
-    if (v && Array.isArray(v.seen)) return { on: v.on === true, seen: v.seen.filter((i) => typeof i === 'string'), location: typeof v.location === 'string' ? v.location : '' };
+    if (v && Array.isArray(v.seen)) return { on: v.on === true, seen: strings(v.seen), ticked: strings(v.ticked), location: typeof v.location === 'string' ? v.location : '' };
   } catch { /* unreadable: start empty */ }
   return empty;
 }
