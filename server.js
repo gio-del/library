@@ -11,7 +11,7 @@ const { createNotes, MAX_TEXT } = require('./lib/notes');
 const { createWishlist } = require('./lib/wishlist');
 const { createGoal, isValid: validGoal } = require('./lib/goal');
 const { createAuth } = require('./lib/auth');
-const { lookup, fetchCover } = require('./lib/lookup');
+const { lookup, lookupDetails, fetchCover } = require('./lib/lookup');
 const { searchBooksDetailed } = require('./lib/search');
 const { classify, MAX_GENRES } = require('./lib/genres');
 const { createCoverReader } = require('./lib/coverread');
@@ -115,16 +115,27 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
     } catch { /* no cover */ }
   }
 
-  async function fillBook(book, outcomes = {}, { cover = true } = {}) {
+  const lacksDetails = (b) => !b.language || !b.pages;
+  // Worth a lookup: an ISBN and data, cover, or (not yet asked) language or page count missing.
+  const needsLookup = (b) => /^\d{13}$/.test(b.isbn) && (b.lookup === 'failed' || !b.cover || (lacksDetails(b) && !b.detailsChecked));
+
+  // Language and page count go only into empty fields: what was typed stays.
+  function applyDetails(book, found) {
+    for (const k of ['language', 'pages']) if (!book[k] && found[k]) book[k] = found[k];
+    if (found.detailsChecked) book.detailsChecked = true;
+  }
+
+  async function fillBook(book, outcomes = {}, { details = true } = {}) {
     delete book.lookup;
     let found = null;
-    try { found = await lookup(book.isbn, fetchFn, { outcomes }); } catch { /* treated as not found */ }
+    try { found = await lookup(book.isbn, fetchFn, { outcomes, details }); } catch { /* treated as not found */ }
     if (!found) { book.lookup = 'failed'; return; }
     Object.assign(book, { title: found.title, authors: found.authors, publisher: found.publisher, year: found.year, source: found.source });
     book.subjects = found.subjects || [];
     book.dewey = found.dewey || '';
+    applyDetails(book, found);
     if (!book.genresManual) book.genres = classify(book.subjects, { dewey: book.dewey, title: book.title, description: book.description });
-    if (cover && found.cover) await saveCover(book, found.cover);
+    if (found.cover) await saveCover(book, found.cover);
   }
 
   // The wish for a book that enters the library: its cover file (same name as the book's) goes to the book.
@@ -162,7 +173,7 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
     const have = await wishlist.get(isbn);
     if (have) return { status: 200, body: { status: 'exists', item: have } };
     const item = { isbn, title: '', authors: [], cover: null, added: new Date(now()).toISOString() };
-    await fillBook(item);
+    await fillBook(item, {}, { details: false }); // a wish keeps neither language nor pages
     const title = item.title || known.title || '';
     const authors = (item.authors || []).length ? item.authors : known.authors || [];
     const { cover } = item;
@@ -179,11 +190,16 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
     const sources = {};
     let found = null;
     let cover = null;
+    let details = null;
     if (old.lookup !== 'failed') {
-      // data already there: only the missing cover is looked up
+      // data already there: only what is missing is looked up (cover, language, page count)
       if (!old.cover) cover = await fetchCover(isbn, fetchFn);
+      if (lacksDetails(old) && !old.detailsChecked) {
+        const d = await lookupDetails(isbn, fetchFn, { outcomes: sources, have: old });
+        details = { language: d.language, pages: d.pages, detailsChecked: d.complete };
+      }
     } else {
-      try { found = await lookup(isbn, fetchFn, { outcomes: sources }); } catch { /* treated as not found */ }
+      try { found = await lookup(isbn, fetchFn, { outcomes: sources, details: true }); } catch { /* treated as not found */ }
       cover = found && found.cover;
     }
     const saved = await store.update(isbn, async (cur) => {
@@ -192,8 +208,10 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
         for (const k of ['title', 'authors', 'publisher', 'year']) if (!book[k] || !book[k].length) book[k] = found[k];
         Object.assign(book, { source: found.source, subjects: found.subjects || [], dewey: found.dewey || '' });
         if (!book.genresManual) book.genres = classify(book.subjects, { dewey: book.dewey, title: book.title, description: book.description });
+        applyDetails(book, found);
         delete book.lookup;
       }
+      if (details) applyDetails(book, details);
       if (cover && !book.cover) await saveCover(book, cover);
       return book;
     });
@@ -478,7 +496,7 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
     }
     if (req.method === 'POST' && p === '/api/books/lookup-failed') {
       const out = [];
-      for (const b of await store.list()) if (/^\d{13}$/.test(b.isbn) && (b.lookup === 'failed' || !b.cover)) { const r = await retryBook(b.isbn); if (r) out.push(r.book); }
+      for (const b of await store.list()) if (needsLookup(b)) { const r = await retryBook(b.isbn); if (r) out.push(r.book); }
       return send(res, 200, { retried: out.length, found: out.filter((b) => b.lookup !== 'failed').length, books: out });
     }
     if (req.method === 'POST' && p === '/api/books/classify') {

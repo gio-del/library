@@ -9,6 +9,7 @@ export interface Book {
   seriesNo?: number;
   pages?: string | number;
   language?: string;
+  detailsChecked?: boolean;
   notes?: string;
   location?: string;
   genres?: string[];

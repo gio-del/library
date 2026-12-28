@@ -45,6 +45,8 @@ The server queries Open Library, SBN and Google Books in this order; the first t
 - `notfound`: the source answered but does not know the ISBN;
 - `error`: the source did not answer (network, timeout, rate limit such as Google Books' 429). Try again later, or set `GOOGLE_BOOKS_API_KEY`.
 
+From each source the server reads title, authors, publisher, year, subjects (and Dewey from SBN); from Open Library also `languages` and `number_of_pages`, from Google Books `language` and `pageCount` (SBN gives neither). If the source that finds the book lacks language or page count, Open Library and Google Books are asked for them. Unknown language codes and page counts outside 1-9999 are ignored. «Look up the data again» and «Complete missing data» fill them only where empty; once the sources have answered, a book they know nothing more about is not asked again.
+
 Sources not queried (because an earlier one already found the book) do not appear.
 
 ## Series

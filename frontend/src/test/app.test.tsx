@@ -8,8 +8,8 @@ import { todayIso, wishlistText } from '../lib/books';
 import { pacing } from '../hooks/useCompleteMissing';
 
 const BOOKS: Book[] = [
-  { isbn: '9780306406157', title: 'Mansfield Park', authors: ['Jane Austen'], genres: ['Narrativa'], cover: 'a.jpg' },
-  { isbn: '9780306406164', title: 'Narnia', authors: ['C. S. Lewis'], genres: ['Narrativa'], cover: 'b.jpg', read: true },
+  { isbn: '9780306406157', title: 'Mansfield Park', authors: ['Jane Austen'], genres: ['Narrativa'], cover: 'a.jpg', detailsChecked: true },
+  { isbn: '9780306406164', title: 'Narnia', authors: ['C. S. Lewis'], genres: ['Narrativa'], cover: 'b.jpg', detailsChecked: true, read: true },
 ];
 
 function server(over: Record<string, unknown> = {}) {
@@ -1301,7 +1301,7 @@ describe('complete missing data', () => {
     vi.stubGlobal('fetch', vi.fn(async (u: string, i?: RequestInit) => {
       if (i?.method !== 'POST') return base(u, i);
       calls.push(`POST ${u}`);
-      if (u.includes(list[0].isbn)) return new Response(JSON.stringify({ book: { ...list[0], title: 'Uno', cover: 'x.jpg', lookup: undefined } }), { status: 200 });
+      if (u.includes(list[0].isbn)) return new Response(JSON.stringify({ book: { ...list[0], title: 'Uno', cover: 'x.jpg', lookup: undefined, detailsChecked: true } }), { status: 200 });
       if (u.includes(list[1].isbn)) return new Response(JSON.stringify({ error: 'boom' }), { status: 500 });
       return new Response(JSON.stringify({ book: list[2], sources: { openlibrary: 'error', sbn: 'notfound' } }), { status: 200 });
     }));
@@ -1512,5 +1512,22 @@ describe('order kept after reload', () => {
     open('/libreria');
     await screen.findByText('Zeta');
     expect(await pressed()).toEqual(['Author A→Z']);
+  });
+});
+
+describe('language and pages on existing books', () => {
+  beforeEach(() => { pacing.ms = 1; window.innerWidth = 360; });
+  afterEach(() => { pacing.ms = 1500; });
+
+  it('a book with data and cover but no language is completed once, even with repeated taps', async () => {
+    const book: Book = { isbn: '9780306406157', title: 'Emma', authors: ['Jane Austen'], genres: [], cover: 'a.jpg' };
+    const calls = server({ 'GET /api/books': [book], [`POST /api/books/${book.isbn}/lookup`]: { book: { ...book, language: 'Inglese', pages: '200', detailsChecked: true } } });
+    open('/libreria');
+    await userEvent.click(await screen.findByRole('button', { name: 'More' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: /Complete missing data/ }));
+    await userEvent.dblClick(await screen.findByRole('button', { name: 'Start' }));
+    await screen.findByText('Done: 1 book processed');
+    expect(screen.getByText('Completed: 1')).toBeInTheDocument();
+    expect(calls.filter((c) => c.startsWith('POST'))).toHaveLength(1);
   });
 });

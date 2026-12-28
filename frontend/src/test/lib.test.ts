@@ -47,7 +47,9 @@ describe('books', () => {
   });
   it('repeating the lookup is needed only with an ISBN and missing data or cover', () => {
     expect(needsRetry(b({ cover: null }))).toBe(true);
-    expect(needsRetry(b({ cover: 'x.jpg' }))).toBe(false);
+    expect(needsRetry(b({ cover: 'x.jpg' }))).toBe(true);
+    expect(needsRetry(b({ cover: 'x.jpg', language: 'Italiano', pages: '90' }))).toBe(false);
+    expect(needsRetry(b({ cover: 'x.jpg', detailsChecked: true }))).toBe(false);
     expect(needsRetry(b({ isbn: 'm0123456789ab' }))).toBe(false);
   });
 });

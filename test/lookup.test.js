@@ -193,3 +193,24 @@ test('no source has the author: the book stays without, no exception', async () 
   const r = await lookup(ISBN, fake({ ol: json({ title: 'T' }), sbn: timeout }));
   assert.deepStrictEqual([r.title, r.authors], ['T', []]);
 });
+
+test('language and pages: from the source, else from the next one that has them; odd values ignored', async () => {
+  const sources = (ol, gb) => async (url) => {
+    const u = String(url);
+    if (u.includes('/isbn/9780306406157.json')) return new Response(JSON.stringify({ title: 'T', ...ol }));
+    if (u.includes('/books/v1/volumes')) {
+      if (gb === 'down') return new Response('', { status: 429 });
+      return new Response(JSON.stringify({ items: [{ volumeInfo: { title: 'T', ...gb } }] }));
+    }
+    return new Response('', { status: 404 });
+  };
+  const get = async (ol, gb) => {
+    const r = await lookup('9780306406157', sources(ol, gb), { cover: false, details: true });
+    return [r.language, r.pages, r.detailsChecked];
+  };
+  const both = { languages: [{ key: '/languages/ita' }], number_of_pages: 320 };
+  assert.deepStrictEqual(await get(both, 'down'), ['Italiano', '320', true]);
+  assert.deepStrictEqual(await get({ number_of_pages: 320 }, { language: 'en', pageCount: 99 }), ['Inglese', '320', true]);
+  assert.deepStrictEqual(await get({ languages: [{ key: '/languages/xyz' }], number_of_pages: -4 }, { language: 'constructor', pageCount: 0 }), ['', '', true]);
+  assert.deepStrictEqual(await get({ languages: 'ita', number_of_pages: '12' }, 'down'), ['', '', false]);
+});
