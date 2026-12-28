@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { api, putCover, toJpeg } from '../lib/api';
 import { looksLikeIsbn } from '../lib/isbn';
@@ -7,6 +7,7 @@ import type { CoverRead } from '../lib/coverRead';
 import type { Book } from '../lib/types';
 import { useBooks } from '../state/books';
 import { useAuth } from '../state/auth';
+import { useLock } from '../hooks/useLock';
 import { fillFromRead, READ_LABELS } from '../lib/coverRead';
 import { ReadPhotoButton } from '../components/ReadPhotoButton';
 import { CoverPicker } from '../components/CoverPicker';
@@ -30,6 +31,10 @@ export function ManualForm() {
   const [err, setErr] = useState('');
   const [titleErr, setTitleErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const lock = useLock();
+  // The lookup takes seconds: whoever left the form meanwhile must not be pulled to the book.
+  const shown = useRef(true);
+  useEffect(() => { shown.current = true; return () => { shown.current = false; }; }, []);
   const [dup, setDup] = useState('');
   const [cat, setCat] = useState<string[]>([]);
   const lab = (k: string, label: string) => (cat.includes(k) ? `${label} · from catalogue` : label) + (fromPhoto.includes(k) ? ' (from photo)' : '');
@@ -42,8 +47,9 @@ export function ManualForm() {
     return filled.length ? `Filled from the photo: ${filled.map((k) => READ_LABELS[k].toLowerCase()).join(', ')}. Check and press «Save».` : 'Nothing to fill: the fields are already full or the photo says nothing more.';
   }
 
-  async function send(force: boolean) {
-    if (busy) return;
+  const send = (force: boolean) => lock('save', () => save(force));
+
+  async function save(force: boolean) {
     setBusy(true);
     setErr('');
     const body = { manual: true, ...f, authors: f.authors.split(',').map((x) => x.trim()).filter(Boolean), ...(force ? { force: true } : {}) };
@@ -55,7 +61,7 @@ export function ManualForm() {
         try { book = (await putCover<{ book: Book }>(book.isbn, await toJpeg(file))).book; } catch (e) { note = `Saved, but not the cover: ${(e as Error).message}`; }
       }
       upsert(book);
-      nav(`/libro/${book.isbn}`, { replace: true, state: { note } });
+      if (shown.current) nav(`/libro/${book.isbn}`, { replace: true, state: { note } });
     } catch (e) {
       if ((e as { status?: number }).status === 409) setDup((e as Error).message); else setErr((e as Error).message);
       setBusy(false);
@@ -83,8 +89,8 @@ export function ManualForm() {
         {coverRead && file && <div className="mb-3"><ReadPhotoButton getPhoto={() => toJpeg(file)} onRead={applyRead} disabled={busy} /></div>}
         {err && <p role="alert" className="text-danger">{err}</p>}
         <div className="mt-4 flex flex-col gap-2">
-          <Button type="submit" disabled={busy}>Save</Button>
-          <Button variant="ghost" onClick={() => nav('/scansiona')}>Cancel</Button>
+          <Button type="submit" disabled={busy} aria-busy={busy}>{!busy ? 'Save' : f.isbn.trim() ? 'Saving and looking it up…' : 'Saving…'}</Button>
+          <Button variant="ghost" disabled={busy} onClick={() => nav('/scansiona')}>Cancel</Button>
         </div>
       </form>
       <Confirm open={dup !== ''} onOpenChange={(o) => !o && setDup('')} title="Add it anyway?" action="Add anyway" onConfirm={() => void send(true)}>{dup}</Confirm>
