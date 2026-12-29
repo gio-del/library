@@ -27,9 +27,15 @@ Then open `http://127.0.0.1:8080`. The browser requires HTTPS for the camera (pu
 
 On every save the previous version is kept in `DATA_DIR/books.json.bak`; if `books.json` gets damaged the server starts again from the `.bak` (with a warning in the log), and to restore by hand just copy the `.bak` over `books.json`.
 
-On the first save of each day the server also saves the previous state to `DATA_DIR/backups/books-YYYY-MM-DD.json` (mode 0600) and keeps the last 14 copies. To go back to a given day (for example after a deletion by mistake found the next day): stop the server, pick the copy with the date you want and copy it over `DATA_DIR/books.json` (`cp backups/books-2026-11-01.json books.json`), then restart. An error while writing the copy is only logged and does not block the save.
+On the first save of each day the server also saves the previous state of `books.json`, `wishlist.json` and `notes.json` to `DATA_DIR/backups/` as `books-YYYY-MM-DD.json`, `wishlist-YYYY-MM-DD.json` and `notes-YYYY-MM-DD.json` (mode 0600), and keeps the last 14 copies of each. An error while writing a copy is only logged and does not block the save.
 
-The daily copies cover only `books.json`. `wishlist.json` has its own `wishlist.json.bak` (the previous version at every save; if the file gets damaged the server starts again from it, with a warning in the log; to restore by hand, with the server stopped, copy `wishlist.json.bak` over `wishlist.json`). `notes.json` (the notes) likewise has `notes.json.bak`. `goal.json` (the reading goal) is a single number and has no `.bak`. Notes and goal are also in the JSON export.
+To go back to a given day (for example after a deletion by mistake found the next day): stop the server, pick the copy with the date you want, copy it over the matching file and restart. From `DATA_DIR`:
+
+- books: `cp backups/books-2026-11-01.json books.json`
+- wishlist: `cp backups/wishlist-2026-11-01.json wishlist.json`
+- notes: `cp backups/notes-2026-11-01.json notes.json`
+
+`wishlist.json` and `notes.json` also have their own `.bak` (the previous version at every save; if the file gets damaged the server starts again from it, with a warning in the log; to restore by hand, with the server stopped, copy `wishlist.json.bak` over `wishlist.json`, or `notes.json.bak` over `notes.json`). `goal.json` (the reading goal) is a single number and has no `.bak` or daily copy. Notes and goal are also in the JSON export.
 
 ## Searching without the server
 
