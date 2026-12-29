@@ -1145,8 +1145,6 @@ test('recover from a daily copy: dates, missing books, restore only adds, dates 
   const { call, login, dataDir } = await start(t);
   const c = await login();
   const get = async (p) => (await call('GET', p, undefined, c)).json();
-  assert.deepStrictEqual(await get('/api/backups'), { dates: [] });
-
   const dir = path.join(dataDir, 'backups');
   fs.mkdirSync(dir, { recursive: true });
   fs.mkdirSync(path.join(dataDir, 'covers'), { recursive: true });
@@ -1189,4 +1187,10 @@ test('recover from a daily copy: dates, missing books, restore only adds, dates 
   // one write: the previous state is in the .bak
   assert.strictEqual(JSON.parse(fs.readFileSync(path.join(dataDir, 'books.json.bak'), 'utf8')).length, 1);
   assert.deepStrictEqual((await (await call('POST', '/api/backups/2026-01-02/restore', { isbns }, c)).json()).books, []);
+});
+
+test('recover from a daily copy: no copy yet', async (t) => {
+  const { call, login } = await start(t);
+  const c = await login();
+  assert.deepStrictEqual(await (await call('GET', '/api/backups', undefined, c)).json(), { dates: [] });
 });
