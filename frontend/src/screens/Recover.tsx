@@ -105,7 +105,8 @@ export function Recover() {
             ))}
           </ul>
           <div className="sticky bottom-0 -mx-4 border-t border-lilac/60 bg-paper px-4 pb-[calc(.75rem+env(safe-area-inset-bottom))] pt-3">
-            <Button className="w-full" disabled={busy || ticked.size === 0} onClick={() => void addBack()}>
+            <p className="mb-1 mt-0 text-center text-sm text-muted">Copy of {dayLabel(date)}</p>
+            <Button variant={ticked.size ? 'primary' : 'ghost'} className="w-full disabled:opacity-100" disabled={busy || ticked.size === 0} onClick={() => void addBack()}>
               {busy ? 'Adding…' : ticked.size === 0 ? 'Tick the books to add back' : `Add back ${ticked.size} ${ticked.size === 1 ? 'book' : 'books'}`}
             </Button>
           </div>
