@@ -1140,3 +1140,53 @@ test('adding the barcode gets the source genres, unless they were chosen by hand
     assert.deepStrictEqual(await (await call('GET', '/api/books/9780306406157', null, c)).json(), moved);
   }
 });
+
+test('recover from a daily copy: dates, missing books, restore only adds, dates checked, session needed', async (t) => {
+  const { call, login, dataDir } = await start(t);
+  const c = await login();
+  const get = async (p) => (await call('GET', p, undefined, c)).json();
+  assert.deepStrictEqual(await get('/api/backups'), { dates: [] });
+
+  const dir = path.join(dataDir, 'backups');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.mkdirSync(path.join(dataDir, 'covers'), { recursive: true });
+  fs.writeFileSync(path.join(dataDir, 'covers', '9788893420938.jpg'), JPEG);
+  const emma = { isbn: '9780306406157', title: 'Emma', authors: ['Jane Austen'], notes: 'mine', rating: 5, cover: '9780306406157.jpg', coverSource: 'user' };
+  const kept = { isbn: '9788893420938', title: 'Kept cover', authors: [], cover: '9788893420938.jpg' };
+  const manual = { isbn: 'm0123456789ab', title: 'Persuasion', authors: ['Jane Austen'], cover: null };
+  const owned = { isbn: '9780804429573', title: 'Persuasion', authors: ['Austen, Jane'], cover: null };
+  fs.writeFileSync(path.join(dataDir, 'books.json'), JSON.stringify([{ ...owned, notes: 'now' }]));
+  fs.writeFileSync(path.join(dir, 'books-2026-01-02.json'), JSON.stringify([owned, emma, kept, manual, null]));
+  fs.writeFileSync(path.join(dir, 'books-2026-01-03.json'), '{broken');
+  fs.writeFileSync(path.join(dir, 'notes-2026-01-04.json'), '{}');
+  assert.deepStrictEqual(await get('/api/backups'), { dates: ['2026-01-03', '2026-01-02'] });
+
+  assert.deepStrictEqual((await get('/api/backups/2026-01-02')).books, [
+    { isbn: emma.isbn, title: 'Emma', authors: ['Jane Austen'], sameTitle: false },
+    { isbn: kept.isbn, title: 'Kept cover', authors: [], sameTitle: false },
+    { isbn: manual.isbn, title: 'Persuasion', authors: ['Jane Austen'], sameTitle: true },
+  ]);
+  assert.strictEqual((await call('GET', '/api/backups/2026-01-03', undefined, c)).status, 500);
+  for (const p of ['2026-01-09', '..%2Fbooks', '..%2F..%2Fbooks.json', '2026-1-2', 'books-2026-01-02']) {
+    assert.strictEqual((await call('GET', `/api/backups/${p}`, undefined, c)).status, 404, p);
+  }
+  for (const [m, p] of [['GET', '/api/backups'], ['GET', '/api/backups/2026-01-02'], ['POST', '/api/backups/2026-01-02/restore']]) {
+    assert.strictEqual((await call(m, p, m === 'POST' ? { isbns: [emma.isbn] } : undefined)).status, 401, `${m} ${p}`);
+  }
+  for (const isbns of [undefined, [], 'x', ['../x']]) {
+    assert.strictEqual((await call('POST', '/api/backups/2026-01-02/restore', { isbns }, c)).status, 400);
+  }
+
+  const isbns = [emma.isbn, kept.isbn, owned.isbn, '9781234567897'];
+  const r = await (await call('POST', '/api/backups/2026-01-02/restore', { isbns }, c)).json();
+  assert.deepStrictEqual(r.books.map((b) => b.isbn), [emma.isbn, kept.isbn]);
+  const all = await get('/api/books');
+  assert.deepStrictEqual(all, [
+    { ...owned, notes: 'now' },
+    { isbn: emma.isbn, title: 'Emma', authors: ['Jane Austen'], notes: 'mine', rating: 5, cover: null },
+    kept,
+  ]);
+  // one write: the previous state is in the .bak
+  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(dataDir, 'books.json.bak'), 'utf8')).length, 1);
+  assert.deepStrictEqual((await (await call('POST', '/api/backups/2026-01-02/restore', { isbns }, c)).json()).books, []);
+});

@@ -1,5 +1,5 @@
 import { BookOpen } from 'lucide-react';
-import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactElement, type ReactNode, type TextareaHTMLAttributes, cloneElement } from 'react';
+import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactElement, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes, cloneElement } from 'react';
 import { cn } from '../lib/cn';
 
 type Variant = 'primary' | 'secondary' | 'danger' | 'soft' | 'ghost';
@@ -30,6 +30,8 @@ export function Field({ label, error, children }: { label: string; error?: strin
 const INPUT = 'block min-h-12 w-full rounded-xl border border-lilac bg-field px-3 text-base text-ink placeholder:text-muted/70 aria-[invalid=true]:border-ko';
 export const Input = ({ className, ...p }: InputHTMLAttributes<HTMLInputElement>) => <input className={cn(INPUT, className)} {...p} />;
 export const Textarea = ({ className, ...p }: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea className={cn(INPUT, 'py-2.5', className)} {...p} />;
+
+export const Select = ({ className, ...p }: SelectHTMLAttributes<HTMLSelectElement>) => <select className={cn(INPUT, className)} {...p} />;
 
 export function Msg({ text, error }: { text: string; error?: boolean }) {
   return <p role={error ? 'alert' : 'status'} className={cn('min-h-[1.4em] text-sm', error ? 'text-danger' : 'text-muted')}>{text}</p>;

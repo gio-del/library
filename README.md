@@ -29,7 +29,9 @@ On every save the previous version is kept in `DATA_DIR/books.json.bak`; if `boo
 
 On the first save of each day the server also saves the previous state of `books.json`, `wishlist.json` and `notes.json` to `DATA_DIR/backups/` as `books-YYYY-MM-DD.json`, `wishlist-YYYY-MM-DD.json` and `notes-YYYY-MM-DD.json` (mode 0600), and keeps the last 14 copies of each. An error while writing a copy is only logged and does not block the save.
 
-To go back to a given day (for example after a deletion by mistake found the next day): stop the server, pick the copy with the date you want, copy it over the matching file and restart. From `DATA_DIR`:
+To bring back books deleted by mistake, use «Recover deleted books» (menu at the top right): pick the date of a copy, tick the books that are in it but not in the library now and add them back. It only adds, with a single write: the books you have are never changed, and one with the same title as a book you own is flagged. A recovered book keeps its fields; its cover file was removed with it, so use «Complete missing data» to fetch it again (photos added by hand may not come back).
+
+To go back entirely to a given day, losing every later change: stop the server, pick the copy with the date you want, copy it over the matching file and restart. From `DATA_DIR`:
 
 - books: `cp backups/books-2026-11-01.json books.json`
 - wishlist: `cp backups/wishlist-2026-11-01.json wishlist.json`
@@ -87,6 +89,9 @@ Books:
 - `PATCH /api/books/:isbn`: editable fields include `read`, `rating` (integer 1–5) and `readAt` (date `YYYY-MM-DD`), `seriesNo` (integer 1–999, number in the series; `null` removes it, other values give 400), `location` (short text, physical location such as «Living room, shelf 2», up to 80 characters; empty or `null` removes it, longer gives 400). `null` removes rating or date, out of range values give 400. JSON and CSV export and import include them.
 - `POST /api/books/bulk {isbns, action, value}`: action on several books with a single atomic write that goes through the `.bak` copy. `action` is `read`, `unread`, `addGenre` (with `value` the genre; books that already have 5 or already have it are left out), `setLocation` (with `value` the location, at most 80 characters; an empty string or `null` removes it; books already there are left out) or `delete`. Answers `{done, failed, unchanged, updated, removed, books}`, where `failed` are books no longer present and `unchanged` those already in the requested state; invalid input gives 400.
 - `POST /api/books/restore`: undoes the last deletion, single or multiple. The server keeps in memory, for 60 seconds, the last deleted group with its covers and puts it back as it was, with a single atomic write; answers `{books, skipped}`; 404 if there is nothing or it expired, 409 if the same ISBN was added again meanwhile (not overwritten). No trash on disk.
+- `GET /api/backups`: dates of the daily copies of `books.json`, newest first (`{dates}`).
+- `GET /api/backups/:date` (`YYYY-MM-DD`): the books of that copy whose ISBN is not in the library now, `{books: [{isbn, title, authors, sameTitle}]}`; `sameTitle` is true if you own a book with that title (same rule as in `GET /api/lookup/:isbn`); 404 if there is no copy of that date.
+- `POST /api/backups/:date/restore {isbns}`: adds back those of them that are still missing, with a single atomic write, and removes their wishes; answers `{books}` with the ones added. A cover whose file is gone is emptied.
 - `POST /api/books/:isbn/lookup` («Look up the data again», 13-digit ISBN): if data is missing it queries the sources and fills only the empty fields, otherwise looks only for the cover; answers `{book, sources}` with the outcome per source, 404 if the book is not there.
 - `POST /api/books/lookup-failed`: repeats the lookup for all books with a 13-digit ISBN without data or cover; answers `{retried, found, books}`.
 - `POST /api/books/classify`: recomputes the genres of books not edited by hand; answers `{changed, books}`.
