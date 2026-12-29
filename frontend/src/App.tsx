@@ -9,6 +9,7 @@ import { Library } from './screens/Library';
 import { BookDetail } from './screens/BookDetail';
 import { Scan } from './screens/Scan';
 import { ManualForm } from './screens/ManualForm';
+import { Recover } from './screens/Recover';
 import { Notes } from './screens/Notes';
 import { Stats } from './screens/Stats';
 import { Series } from './screens/Series';
@@ -31,6 +32,7 @@ export function App() {
           <Route path="/scansiona/manuale" element={<ManualForm />} />
           <Route path="/statistiche" element={<Stats />} />
           <Route path="/serie" element={<Series />} />
+          <Route path="/recupera" element={<Recover />} />
           <Route path="/desideri" element={<Wishlist />} />
           <Route path="/libro/:isbn" element={<BookDetail />} />
           <Route path="*" element={<Navigate to="/libreria" replace />} />

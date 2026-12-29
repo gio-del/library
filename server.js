@@ -357,6 +357,37 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
     lastDeleted = items.length ? { items, at: now() } : null;
   }
 
+  // Books of a daily copy whose ISBN is not in the library now; null if there is no copy of that date.
+  async function missingFrom(date) {
+    const copy = await store.backupBooks(date).catch((e) => {
+      console.warn(`Daily copy unreadable: ${e.message}`);
+      throw Object.assign(new Error('That copy cannot be read'), { status: 500 });
+    });
+    if (!copy) return null;
+    const owned = await store.list();
+    const seen = new Set(owned.map((b) => b.isbn));
+    const isKey = keyRe('');
+    const missing = [];
+    for (const b of copy) {
+      if (!b || typeof b.isbn !== 'string' || !isKey.test(b.isbn) || seen.has(b.isbn)) continue;
+      seen.add(b.isbn);
+      missing.push(b);
+    }
+    return { missing, owned };
+  }
+
+  // A book taken from a copy keeps its fields; a cover whose file is gone is emptied, so it can be fetched again.
+  async function fromCopy(old, wish) {
+    const book = { ...old };
+    const name = `${book.isbn}.jpg`;
+    if (book.cover !== name || !(await fsp.access(path.join(coversDir, name)).then(() => true, () => false))) {
+      book.cover = null;
+      delete book.coverSource;
+      await useWishCover(book, wish);
+    }
+    return book;
+  }
+
   async function api(req, res, url) {
     const p = url.pathname;
     if (req.method === 'GET' && p === '/api/auth/status') return send(res, 200, { authenticated: auth.valid(token(req)), coverRead: Boolean(coverReader) });
@@ -427,6 +458,31 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
       }
       lastWishRemoved = { item: gone, index: info.index, cover, at: now() };
       return send(res, 200, { ok: true });
+    }
+    if (req.method === 'GET' && p === '/api/backups') return send(res, 200, { dates: await store.backupDates() });
+    const copy = /^\/api\/backups\/(\d{4}-\d{2}-\d{2})(\/restore)?$/.exec(p);
+    if (copy && req.method === (copy[2] ? 'POST' : 'GET')) {
+      let isbns = null;
+      if (copy[2]) {
+        isbns = (await readJson(req, MAX_BULK_BODY)).isbns;
+        if (!Array.isArray(isbns) || !isbns.length || isbns.length > 1000 || isbns.some((k) => typeof k !== 'string' || !keyRe('').test(k))) return send(res, 400, { error: 'Invalid books' });
+      }
+      const found = await missingFrom(copy[1]);
+      if (!found) return send(res, 404, { error: 'There is no copy of that date' });
+      if (!isbns) {
+        const books = found.missing.map((b) => {
+          const title = String(b.title || '');
+          const authors = Array.isArray(b.authors) ? b.authors.filter((a) => typeof a === 'string') : [];
+          return { isbn: b.isbn, title, authors, sameTitle: findSameTitle(found.owned, { isbn: b.isbn, title, authors }).length > 0 };
+        });
+        return send(res, 200, { books });
+      }
+      const wanted = new Set(isbns);
+      const list = [];
+      for (const b of found.missing) if (wanted.has(b.isbn)) list.push(await fromCopy(b, await wishlist.get(b.isbn).catch(wishFailed)));
+      const r = await store.addMissing(list);
+      for (const b of r.added) await wishlist.remove(b.isbn).catch(wishFailed); // owned: no longer a wish
+      return send(res, 200, { books: r.added });
     }
     if (req.method === 'GET' && p === '/api/books') {
       const q = (url.searchParams.get('q') || '').slice(0, 100);

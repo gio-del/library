@@ -1,5 +1,5 @@
 import { Dialog, DropdownMenu } from 'radix-ui';
-import { ChartNoAxesColumn, Check, Download, EllipsisVertical, Heart, X, Library, LibraryBig, LogOut, NotebookPen, RefreshCw, ScanBarcode, Smartphone, Tags, Upload, type LucideIcon } from 'lucide-react';
+import { ArchiveRestore, ChartNoAxesColumn, Check, Download, EllipsisVertical, Heart, X, Library, LibraryBig, LogOut, NotebookPen, RefreshCw, ScanBarcode, Smartphone, Tags, Upload, type LucideIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import { api } from '../lib/api';
@@ -138,6 +138,7 @@ export function TopBar({ onNotesRestored }: { onNotesRestored(): void }) {
             <DropdownMenu.Item className={item} asChild><Link to="/statistiche"><ChartNoAxesColumn aria-hidden className="size-5 text-title" />Statistics</Link></DropdownMenu.Item>
             <DropdownMenu.Item className={item} asChild><Link to="/serie"><LibraryBig aria-hidden className="size-5 text-title" />Series</Link></DropdownMenu.Item>
             <DropdownMenu.Item className={item} asChild><Link to="/desideri"><Heart aria-hidden className="size-5 text-title" />Wishlist</Link></DropdownMenu.Item>
+            <DropdownMenu.Item className={item} asChild><Link to="/recupera"><ArchiveRestore aria-hidden className="size-5 text-title" />Recover deleted books</Link></DropdownMenu.Item>
             <DropdownMenu.Item className={item} onSelect={() => setAsk('classify')}><Tags aria-hidden className="size-5 text-title" />Re-read genres</DropdownMenu.Item>
             <DropdownMenu.Item className={item} disabled={missing === 0} onSelect={() => setCompleteOpen(true)}><RefreshCw aria-hidden className="size-5 text-title" />Complete missing data<span className={missing > 0 ? 'ml-auto rounded-full bg-gold px-2 text-xs font-semibold text-title' : 'ml-auto text-xs text-muted'}>{missing > 0 ? missing : 'no incomplete books'}</span></DropdownMenu.Item>
             <DropdownMenu.Item className={item} asChild><a href="/api/books/export?format=json" download><Download aria-hidden className="size-5 text-title" />Export (JSON)</a></DropdownMenu.Item>
