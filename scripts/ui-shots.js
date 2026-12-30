@@ -20,7 +20,7 @@ const TITLES = [
   'A Grammar of Small Birds', 'The Night Shift at the Municipal Library', 'Instructions for Getting Lost Slowly',
 ];
 const AUTHORS = ['Elena Marwick', 'Tobias Grünfeld', 'Amara Okonjo-Bell', 'Pietro Valsecchi', 'Ingrid Solheim', 'Rafael Quintero Ibáñez', 'Margaret Ashdown', 'Kenji Morisawa'];
-const GENRES = ['Narrativa', 'Fantasy', 'Storia', 'Scienza', 'Gialli e thriller', 'Poesia'];
+const GENRES = ['Narrativa', 'Fantasy', 'Storico', 'Saggio', 'Giallo', 'Poesia']; // values as the app saves them
 const PUBLISHERS = ['Lantern Press', 'Harbour & Finch', 'Edizioni del Faro', 'Northwind Books'];
 const PLACES = ['Living room, shelf 2', 'Study, top shelf', 'Bedroom, by the window', 'Box in the attic'];
 const COLOURS = ['#4b2a63', '#1f4e79', '#7a2e2e', '#2f5d46', '#8a6416', '#33415c'];
@@ -40,13 +40,13 @@ function makeBooks(now = new Date()) {
   return TITLES.map((title, i) => {
     const book = {
       isbn: isbn13(i + 1), title, authors: [AUTHORS[i % AUTHORS.length]], publisher: PUBLISHERS[i % PUBLISHERS.length],
-      year: String(1998 + i), pages: 120 + i * 23, language: i % 5 ? 'en' : 'it', genres: [GENRES[i % GENRES.length]],
+      year: String(1998 + i), pages: 120 + i * 23, language: i % 5 ? 'Inglese' : 'Italiano', genres: [GENRES[i % GENRES.length]],
       location: i % 6 === 5 ? '' : PLACES[i % PLACES.length], added: `${day(now, i * 3)}T18:30:00.000Z`, detailsChecked: true,
       cover: i % 7 === 6 ? '' : `${isbn13(i + 1)}.jpg`,
     };
     if (i % 2 === 0) Object.assign(book, { read: true, rating: 1 + ((i / 2 + 3) % 5), readAt: day(now, i * 9) });
     if (i >= 12 && i <= 14) Object.assign(book, { series: 'The Glass Archive', seriesNo: i === 14 ? 4 : i - 11, authors: ['Ingrid Solheim'] });
-    if (i === 2) Object.assign(book, { authors: ['Tobias Grünfeld', 'Amara Okonjo-Bell'], genres: ['Narrativa', 'Storia', 'Scienza'], notes: `Lent to a friend in spring. The bookmark says «${LONG}».\nRead again the chapter about the harbour.` });
+    if (i === 2) Object.assign(book, { authors: ['Tobias Grünfeld', 'Amara Okonjo-Bell'], genres: ['Narrativa', 'Storico', 'Saggio'], notes: `Lent to a friend in spring. The bookmark says «${LONG}».\nRead again the chapter about the harbour.` });
     return book;
   });
 }
@@ -65,7 +65,7 @@ function writeData(dir, now = new Date()) {
   put('wishlist.json', makeWishes(now));
   put('goal.json', { goal: 20 });
   put('notes.json', {
-    text: `Books to lend\n${Array.from({ length: 20 }, (_, i) => `- ${TITLES[i]} to ${AUTHORS[i % AUTHORS.length].split(' ')[0]}`).join('\n')}\n\nPassword of the reading club page: none, it is open.\n${LONG}`,
+    text: `Books to lend\n${Array.from({ length: 20 }, (_, i) => `- ${TITLES[i]} to ${AUTHORS[i % AUTHORS.length].split(' ')[0]}`).join('\n')}\n\nReading club: first Friday of the month.\n${LONG}`,
     rev: 3, updated: now.toISOString(), history: [],
   });
   // yesterday's copy has books that are gone now: the «Recover deleted books» screen lists them
