@@ -122,3 +122,7 @@ Each wish has a «Search on Amazon» link (opens `amazon.it/s?k=<ISBN>` in a new
 ```
 ./ci
 ```
+
+## Screenshots
+
+`./ui-shots OUTDIR` builds the frontend and saves PNG screenshots of the main screens (phone and desktop, light and dark) with invented data; it needs `chromium`. It is used to review the usability of a UI change.
