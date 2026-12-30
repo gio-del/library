@@ -1194,3 +1194,32 @@ test('recover from a daily copy: no copy yet', async (t) => {
   const c = await login();
   assert.deepStrictEqual(await (await call('GET', '/api/backups', undefined, c)).json(), { dates: [] });
 });
+
+test('POST book with a location: saved with the book, not moved if owned, refused over 80 characters', async (t) => {
+  const { call, login, dataDir } = await start(t);
+  const c = await login();
+  const isbn = '9780306406157';
+  const stored = async () => (await call('GET', `/api/books/${isbn}`, undefined, c)).json();
+
+  for (const location of ['x'.repeat(81), 7]) {
+    const r = await call('POST', '/api/books', { isbn, location }, c);
+    assert.strictEqual(r.status, 400);
+  }
+  assert.strictEqual((await call('GET', `/api/books/${isbn}`, undefined, c)).status, 404);
+
+  let r = await call('POST', '/api/books', { isbn, location: '  Shelf A  ' }, c);
+  assert.deepStrictEqual([r.status, (await r.json()).book.location], [201, 'Shelf A']);
+  assert.strictEqual((await stored()).location, 'Shelf A');
+  // the book's first write already has it: there is no earlier version to back up
+  assert.ok(!fs.existsSync(path.join(dataDir, 'books.json.bak')));
+
+  r = await call('POST', '/api/books', { isbn, location: 'Shelf B' }, c);
+  assert.deepStrictEqual([r.status, (await r.json()).book.location], [200, 'Shelf A']);
+  assert.strictEqual((await stored()).location, 'Shelf A');
+
+  for (const [other, location] of [['9780804429573', ''], ['9781234567897', null]]) {
+    r = await call('POST', '/api/books', { isbn: other, location }, c);
+    assert.strictEqual(r.status, 201);
+    assert.ok(!('location' in (await r.json()).book));
+  }
+});
