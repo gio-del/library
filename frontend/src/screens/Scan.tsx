@@ -1,4 +1,4 @@
-import { Camera, CircleCheck, CircleX, Flashlight, FlashlightOff, Heart, Search, Undo2 } from 'lucide-react';
+import { Camera, CircleCheck, CircleX, Flashlight, FlashlightOff, Heart, MapPin, Search, Undo2 } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
@@ -11,7 +11,7 @@ import { useInventory } from '../state/inventory';
 import { useToast } from '../components/Toast';
 import { useScanner } from '../hooks/useScanner';
 import { Button, Cover, Input, Msg } from '../components/ui';
-import { InventorySummary } from '../components/InventorySummary';
+import { InventorySummary, LocationPicker } from '../components/InventorySummary';
 
 interface Verdict { yes: boolean; wish?: boolean; book: Partial<Book>; text: string }
 
@@ -22,6 +22,8 @@ const wishMatches = (w: WishItem, q: string) => {
   const hay = norm([w.title, ...(w.authors || []), w.isbn].join(' '));
   return norm(q).split(/\s+/).filter(Boolean).every((word) => hay.includes(word));
 };
+
+const ownedText = (isbn: string, b?: Book) => `${isbn}: you already have it${b && locationOf(b) ? `, in ${locationOf(b)}` : ''}`;
 
 const buzz = (p: number | number[]) => { if (navigator.vibrate) navigator.vibrate(p); };
 
@@ -48,6 +50,10 @@ export function Scan() {
   const [added, setAdded] = useState<Book[]>([]);
   const [count, setCount] = useState(0);
   const handled = useRef(new Set<string>());
+  // Continuous scan: the location given to each new book; '' is none. It ends with the mode.
+  const [shelf, setShelf] = useState('');
+  const shelfRef = useRef(shelf);
+  shelfRef.current = shelf;
   const [{ on: inventory, seen, ticked, location }, setInventory] = useInventory();
   const inventoryRef = useRef(inventory);
   inventoryRef.current = inventory;
@@ -116,13 +122,15 @@ export function Scan() {
   async function quickAdd(isbn: string) {
     if (handled.current.has(isbn)) return;
     handled.current.add(isbn);
+    const location = shelfRef.current; // the one chosen when the book was read
     try {
-      if (booksRef.current.some((b) => b.isbn === isbn)) { buzz(200); say(`${isbn}: you already have it`); setErr(true); return; }
+      const have = booksRef.current.find((b) => b.isbn === isbn);
+      if (have) { buzz(200); say(ownedText(isbn, have), true); return; }
       const wished = await api<WishItem[]>('GET', '/api/wishlist').then((l) => l.some((w) => w.isbn === isbn), () => false);
-      if (wished) { buzz(200); say(`${isbn}: it is on your wishlist`); setErr(true); return; }
-      const r = await api<{ book: Book; status: string }>('POST', '/api/books', { isbn });
+      if (wished) { buzz(200); say(`${isbn}: it is on your wishlist`, true); return; }
+      const r = await api<{ book: Book; status: string }>('POST', '/api/books', location ? { isbn, location } : { isbn });
       upsert(r.book);
-      if (r.status !== 'saved') { buzz(200); say(`${isbn}: you already have it`); setErr(true); return; }
+      if (r.status !== 'saved') { buzz(200); say(ownedText(isbn, r.book), true); return; }
       setCount((n) => n + 1);
       setAdded((l) => [r.book, ...l].slice(0, 5));
       handled.current.add(isbn);
@@ -178,11 +186,11 @@ export function Scan() {
   }
 
   // A typed name that matches an existing location keeps the existing spelling.
-  function pickLocation(name: string) {
+  function spelled(name: string) {
     const clean = name.trim().replace(/\s+/g, ' ');
-    const known = books.map(locationOf).find((l) => l && norm(l) === norm(clean));
-    setInventory((v) => ({ ...v, location: known ?? clean }));
+    return books.map(locationOf).find((l) => l && norm(l) === norm(clean)) ?? clean;
   }
+  const pickLocation = (name: string) => setInventory((v) => ({ ...v, location: spelled(name) }));
 
   async function undo(b: Book) {
     try {
@@ -252,12 +260,16 @@ export function Scan() {
       </div>
       <label className="flex min-h-11 items-center gap-3">
         <input type="checkbox" role="switch" checked={continuous} className="size-6 accent-title"
-          onChange={(e) => { setContinuous(e.target.checked); if (e.target.checked) setInventory((v) => ({ ...v, on: false })); handled.current.clear(); setVerdict(null); setResults([]); say(''); }} />
+          onChange={(e) => { setContinuous(e.target.checked); if (e.target.checked) setInventory((v) => ({ ...v, on: false })); handled.current.clear(); setShelf(''); setVerdict(null); setResults([]); say(''); }} />
         Continuous scan
       </label>
+      {/* without the library there are no locations to choose from, nor spellings to keep */}
+      {continuous && (loaded
+        ? <LocationPicker books={books} location={shelf} onLocation={(l) => setShelf(spelled(l))} label="Location for new books" none="No location" />
+        : <Msg text={loadError || 'Loading your library…'} error={Boolean(loadError)} />)}
       <label className="flex min-h-11 items-center gap-3">
         <input type="checkbox" role="switch" checked={inventory} className="size-6 accent-title"
-          onChange={(e) => { const on = e.target.checked; setInventory((v) => ({ ...v, on })); if (on) setContinuous(false); setVerdict(null); setResults([]); say(''); }} />
+          onChange={(e) => { const on = e.target.checked; setInventory((v) => ({ ...v, on })); if (on) { setContinuous(false); setShelf(''); } setVerdict(null); setResults([]); say(''); }} />
         Inventory
       </label>
       {/* without the library every seen book would look unknown */}
@@ -269,7 +281,10 @@ export function Scan() {
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {added.map((b) => (
             <li key={b.isbn} className="flex items-center gap-2">
-              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{b.title || b.isbn}</span>
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                {b.title || b.isbn}
+                {locationOf(b) && <span className="flex items-center gap-1 text-sm text-muted"><MapPin aria-hidden className="size-4 shrink-0" /><span className="min-w-0">{locationOf(b)}</span></span>}
+              </span>
               <Button variant="ghost" aria-label={`Undo ${b.title || b.isbn}`} onClick={() => void undo(b)}><Undo2 aria-hidden className="size-5" />Undo</Button>
             </li>
           ))}

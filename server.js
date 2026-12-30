@@ -148,9 +148,10 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
   // An unreadable wishlist must not prevent adding a book.
   const wishFailed = (e) => { console.warn(`Wishlist: ${e.message}`); return null; };
 
-  async function addBook(isbn) {
+  async function addBook(isbn, location) {
     if (await store.get(isbn)) return { status: 200, body: { status: 'exists', book: await store.get(isbn) } };
     const book = { isbn, title: '', authors: [], publisher: '', year: '', cover: null, genres: classify([]), read: false, added: new Date(now()).toISOString() };
+    if (location) book.location = location;
     const wish = await wishlist.get(isbn).catch(wishFailed);
     await fillBook(book);
     // what the sources did not give comes from the wish
@@ -564,7 +565,10 @@ function createServer({ config, fetchFn = fetch, now = Date.now }) {
       }
       const isbn = normalize(body.isbn);
       if (!isbn) return send(res, 400, { error: 'Invalid ISBN' });
-      const r = await addBook(isbn);
+      // optional location for the new book; a book already there is not moved
+      const f = cleanFields('location' in body ? { location: body.location } : {});
+      if (f.error) return send(res, 400, { error: f.error });
+      const r = await addBook(isbn, f.fields.location);
       return send(res, r.status, r.body);
     }
     if (req.method === 'POST' && p === '/api/books/lookup-failed') {

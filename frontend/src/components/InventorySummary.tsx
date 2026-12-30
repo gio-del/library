@@ -31,17 +31,19 @@ const once = (action: () => void) => (e: MouseEvent) => { if (e.detail <= 1) act
 // Option value for «New location…»: locations are trimmed, so none can start with a space.
 const NEW = ' new';
 
-function LocationPicker({ books, location, onLocation }: Pick<Props, 'books' | 'location' | 'onLocation'>) {
+type PickerProps = Pick<Props, 'books' | 'location' | 'onLocation'> & { label: string; none: string };
+
+export function LocationPicker({ books, location, onLocation, label, none }: PickerProps) {
   const [typing, setTyping] = useState(false);
   const [name, setName] = useState('');
   const list = locationCounts(books, 'all', location);
   const current = list.find(([l]) => norm(l) === norm(location))?.[0] ?? '';
   return (
     <div>
-      <Field label="Check">
+      <Field label={label}>
         <select className="block min-h-12 w-full rounded-xl border border-lilac bg-field px-3 text-base text-ink" value={typing ? NEW : current}
           onChange={(e) => { const v = e.target.value; setTyping(v === NEW); if (v !== NEW) onLocation(v); }}>
-          <option value="">Whole library</option>
+          <option value="">{none}</option>
           {list.map(([l, n]) => <option key={l} value={l}>{l} ({n})</option>)}
           <option value={NEW}>New location…</option>
         </select>
@@ -70,7 +72,7 @@ export function InventorySummary({ books, seen, ticked, onTick, onUntick, locati
   const unknown = seen.filter((i) => !owned.has(i));
   return (
     <div className="flex flex-col gap-3" aria-live="polite">
-      <LocationPicker books={books} location={location} onLocation={onLocation} />
+      <LocationPicker books={books} location={location} onLocation={onLocation} label="Check" none="Whole library" />
       <div className="flex items-center gap-2">
         <h2 className="m-0 min-w-0 flex-1 text-xl font-bold">Seen {found.length} of {expected.length}</h2>
         <Button variant="ghost" className="shrink-0" disabled={seen.length === 0 && ticked.length === 0} onClick={() => setAsk(true)}><RotateCcw aria-hidden className="size-5" />Start over</Button>
