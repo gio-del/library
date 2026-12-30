@@ -1,0 +1,11 @@
+#!/bin/sh
+# Screenshots of the app's pages with invented data, for the usability review of a UI change:
+#   ./ui-shots OUTDIR      (needs Node >= 22 and chromium; installs the frontend dependencies, as ./ci does)
+# ui-page: app frontend/
+set -eu
+[ $# -eq 1 ] || { echo "usage: ./ui-shots OUTDIR" >&2; exit 2; }
+mkdir -p "$1"
+out=$(cd "$1" && pwd)
+cd "$(dirname "$0")"
+(cd frontend && npm ci --no-audit --no-fund && npm run build)
+exec node scripts/ui-shots.js "$out"
