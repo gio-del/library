@@ -203,7 +203,7 @@ export function Library() {
       </ul>
 
       {selecting && (
-        <div role="toolbar" aria-label="Actions on the selected books" className="fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-2xl rounded-t-2xl border-t border-lilac/60 bg-paper p-3 shadow-xl">
+        <div role="toolbar" aria-label="Actions on the selected books" className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-2xl rounded-t-2xl border-t border-lilac/60 bg-paper p-3 shadow-xl">
           <div className="mb-2 flex items-center justify-between gap-2">
             <p aria-live="polite" className="min-w-0 font-semibold text-title">{selected.length} selected</p>
             <div className="flex gap-2">

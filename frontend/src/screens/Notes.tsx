@@ -58,9 +58,13 @@ export function Notes() {
 
   return (
     <section>
-      <label htmlFor="notes-text" className="mb-1 block text-sm font-medium text-title">Books to read or buy</label>
-      <Textarea id="notes-text" rows={14} className="min-h-[50dvh]" maxLength={100000} placeholder="Write here…" disabled={!ready} value={text} onChange={(e) => change(e.target.value)} onBlur={() => void save()} />
-      <Msg text={msg} error={err} />
+      <label htmlFor="notes-text" className="mb-1 block text-sm font-medium text-title">Your notes</label>
+      {/* the hidden copy of the text sizes the box, so the page scrolls and never the box */}
+      <div className="grid min-h-[50dvh] grid-cols-1">
+        <Textarea id="notes-text" rows={1} className="col-start-1 row-start-1 h-full resize-none overflow-hidden [overflow-wrap:break-word]" maxLength={100000} placeholder="Write here…" disabled={!ready} value={text} onChange={(e) => change(e.target.value)} onBlur={() => void save()} />
+        <div aria-hidden className="invisible col-start-1 row-start-1 whitespace-pre-wrap border border-transparent px-3 py-2.5 text-base [overflow-wrap:break-word]">{`${text}\n `}</div>
+      </div>
+      <div className="mt-2"><Msg text={msg || (ready ? 'Saves automatically' : '')} error={err} /></div>
       {history.length > 0 && (
         <details>
           <summary className="flex min-h-11 cursor-pointer items-center text-title">Previous versions</summary>

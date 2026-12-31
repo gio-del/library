@@ -47,7 +47,8 @@
   }
 }
 
-html { background: var(--color-cream); }
+/* the caret of a long text must not end under the bottom navigation */
+html { background: var(--color-cream); scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
 body { margin: 0; font: 16px system-ui, sans-serif; color: var(--color-ink); }
 :focus-visible { outline: 3px solid var(--color-lilac); outline-offset: 1px; }
 
