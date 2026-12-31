@@ -1,7 +1,7 @@
 import { Dialog, DropdownMenu } from 'radix-ui';
 import { ArchiveRestore, ChartNoAxesColumn, Check, Download, EllipsisVertical, Heart, X, Library, LibraryBig, LogOut, NotebookPen, RefreshCw, ScanBarcode, Smartphone, Tags, Upload, type LucideIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { api } from '../lib/api';
 import { cn } from '../lib/cn';
 import type { Book } from '../lib/types';
@@ -21,7 +21,6 @@ const TABS: [string, string, LucideIcon][] = [['/libreria', 'Library', Library],
 export function BottomNav() {
   return (
     <nav aria-label="Sections" className="fixed inset-x-0 bottom-0 z-30 border-t border-lilac/60 bg-paper pb-[env(safe-area-inset-bottom)]">
-      <Ornament variant="light" />
       <ul className="m-0 mx-auto flex max-w-2xl list-none p-0">
         {TABS.map(([to, label, Icon]) => (
           <li key={to} className="flex-1">
@@ -51,6 +50,8 @@ export function TopBar({ onNotesRestored }: { onNotesRestored(): void }) {
   const { load, setAll } = useBooks();
   const { toast } = useToast();
   const lock = useLock();
+  const { pathname } = useLocation();
+  const title = TABS.find(([to]) => to === pathname)?.[1] ?? 'Library';
   const [ask, setAsk] = useState<'classify' | null>(null);
   const complete = useCompleteMissing();
   const [completeOpen, setCompleteOpen] = useState(false);
@@ -128,7 +129,7 @@ export function TopBar({ onNotesRestored }: { onNotesRestored(): void }) {
         </Dialog.Portal>
       </Dialog.Root>
       <Link to="/libreria" aria-label="Back to the Library" onClick={() => window.scrollTo({ top: 0 })} className="mr-auto flex min-h-11 items-center">
-        <h1 className="font-script text-[1.7rem] font-semibold tracking-wide text-gold">Library</h1>
+        <h1 className="font-script text-[1.7rem] font-semibold tracking-wide text-gold">{title}</h1>
       </Link>
       <DropdownMenu.Root>
         <DropdownMenu.Trigger aria-label="More" className="flex size-11 items-center justify-center rounded-full text-white data-[state=open]:bg-plum-2"><EllipsisVertical aria-hidden /></DropdownMenu.Trigger>
@@ -169,7 +170,7 @@ export function Layout() {
   // changes after an import that restores the notes: the Notes page, if open, reloads them
   const [version, setVersion] = useState(0);
   return (
-    <div className="min-h-dvh pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
+    <div className="min-h-dvh pb-[calc(5.25rem+env(safe-area-inset-bottom))]">
       <TopBar onNotesRestored={() => setVersion((v) => v + 1)} />
       <Ornament />
       <main key={version} className="mx-auto max-w-2xl px-4 py-4"><Outlet /></main>

@@ -44,12 +44,31 @@ describe('app', () => {
     expect(screen.getAllByTestId('ornament')).toHaveLength(1);
     unmount();
     server();
-    for (const [path, n] of [['/libreria', 2], ['/scansiona', 2], ['/note', 2], ['/libro/9780306406157', 1]] as const) {
+    for (const [path, n] of [['/libreria', 1], ['/scansiona', 1], ['/note', 1], ['/libro/9780306406157', 1]] as const) {
       const r = open(path);
       await waitFor(() => expect(screen.getAllByTestId('ornament')).toHaveLength(n));
       for (const o of screen.getAllByTestId('ornament')) expect(o).toHaveAttribute('aria-hidden', 'true');
       r.unmount();
     }
+  });
+
+  it('the header names the open tab', async () => {
+    server({ 'GET /api/notes': { text: '', rev: 0, history: [] } });
+    open('/libreria');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Library' })).toBeInTheDocument();
+    for (const name of ['Scan', 'Notes', 'Notes', 'Library']) {
+      await userEvent.click(screen.getByRole('link', { name }));
+      expect(screen.getByRole('heading', { level: 1, name })).toBeInTheDocument();
+    }
+  });
+
+  it('Notes says it saves by itself, and then that it saved', async () => {
+    server({ 'GET /api/notes': { text: 'Dune', rev: 1, history: [] }, 'PUT /api/notes': { text: 'Dune!', rev: 2, history: [] } });
+    open('/note');
+    expect(await screen.findByText('Saves automatically')).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Your notes'), '!');
+    await userEvent.tab();
+    expect(await screen.findByText('Saved')).toBeInTheDocument();
   });
 
   it('the title goes back to the Library and resets search and filters', async () => {
@@ -466,7 +485,7 @@ describe('app', () => {
     const routes: Record<string, unknown> = { 'GET /api/notes': { text: '', rev: 0, history: [] }, 'POST /api/books/import': { added: 0, skipped: 0, invalid: 0, wishlistAdded: 0, notes: 'restored', goal: 'kept' } };
     const calls = server(routes);
     open('/note');
-    await waitFor(() => expect(screen.getByLabelText('Books to read or buy')).toBeEnabled());
+    await waitFor(() => expect(screen.getByLabelText('Your notes')).toBeEnabled());
     routes['GET /api/notes'] = { text: 'Dune', rev: 1, history: [] };
     const fetchMock = vi.mocked(fetch).getMockImplementation()!;
     vi.mocked(fetch).mockImplementation(async (url, init) => (url === '/api/notes' && !init?.method?.startsWith('P') ? new Response(JSON.stringify(routes['GET /api/notes'])) : fetchMock(url, init)));
@@ -474,7 +493,7 @@ describe('app', () => {
     await userEvent.click(await screen.findByRole('menuitem', { name: /Import/ }));
     await userEvent.upload(screen.getByLabelText('File to import'), new File([JSON.stringify({ books: [], notes: 'Dune', goal: 5 })], 'libreria.json', { type: 'application/json' }));
     expect(await screen.findByText('Added 0 books, skipped 0, notes restored, goal already set, not touched')).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByLabelText('Books to read or buy')).toHaveValue('Dune'));
+    await waitFor(() => expect(screen.getByLabelText('Your notes')).toHaveValue('Dune'));
     expect(calls.some((c) => c === 'PUT /api/notes')).toBe(false);
   });
 
